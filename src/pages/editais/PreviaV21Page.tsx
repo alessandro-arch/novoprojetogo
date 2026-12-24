@@ -24,7 +24,7 @@ export default function PreviaV21Page() {
       <div role="note" className="flex gap-3 rounded-xl border border-info/40 bg-info-light p-4 text-sm text-foreground">
         <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-info" aria-hidden="true" />
         {aba === "propostas"
-          ? <p><span className="font-semibold">Propostas reais do Hermes, somente leitura.</span> Esta aba consulta as classificações de elegibilidade que aguardam revisão. As suas decisões ficam só nesta sessão: nada é gravado, nenhuma ficha muda e nada é publicado, porque a matriz definitiva depende da migração, que só é executada com a sua aprovação.</p>
+          ? <p><span className="font-semibold">Propostas reais do Hermes, somente leitura.</span> Esta aba consulta as classificações de elegibilidade e as contrapartidas estruturadas reais que aguardam revisão, com documentos e histórico. As suas decisões ficam só nesta sessão: nada é gravado, nenhuma ficha muda e nada é publicado, porque a matriz definitiva depende da migração, que só é executada com a sua aprovação.</p>
           : <p><span className="font-semibold">Prévia para avaliação, com dados de exemplo.</span> Estas duas abas não leem nem gravam nada no banco. As tabelas novas ainda não existem em produção: dependem da migração, que só é executada com a sua aprovação. A curadoria e o portal atuais continuam como estão.</p>}
       </div>
       <Tabs value={aba} onValueChange={v => setParams({ aba: v })}>

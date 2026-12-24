@@ -160,7 +160,7 @@ describe("Propostas de elegibilidade da Finep: tela", () => {
     expect(cooperativas[0].textContent).toContain("Papel não confirmado no documento");
     expect(texto()).toContain("Parceria obrigatória");
     expect(texto()).toContain("Parceria opcional");
-    expect(texto()).toContain("Pendente: percentual ainda não informado. Não é ausência de exigência.");
+    expect(texto()).toContain("Nenhuma contrapartida estruturada vigente registrada. Isso não significa dispensa.");
 
     const [ict] = artigos("ICT como executora");
     expect(ict.textContent).toContain("Exigência específica para ICT pública federal");

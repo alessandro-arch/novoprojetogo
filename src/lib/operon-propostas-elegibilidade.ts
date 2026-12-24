@@ -10,18 +10,20 @@ export const CAMPO_ELEGIBILIDADE = "elegibilidade_participante";
 export interface EditalDaProposta {
   id: string; numero: string | null; ano: number | null; titulo: string; status_curadoria: string; url_oficial: string | null;
   oe_fonte: { slug: string; nome: string } | null;
+  oe_documento?: DocumentoRegistrado[];
 }
+export interface DocumentoRegistrado { id: string; edital_id: string; rotulo: string; url: string; versao: number; formato: string; tipo: string }
 export interface LinhaExtracaoElegibilidade {
   id: string; edital_id: string; campo: string; valor: string | null; trecho_origem: string | null; url_origem: string | null;
-  pagina: number | null; confianca: string | null; status: string; created_at?: string | null; oe_edital?: EditalDaProposta | null;
+  documento_id?: string | null; pagina: number | null; confianca: string | null; status: string; created_at?: string | null; oe_edital?: EditalDaProposta | null;
 }
-export interface DocRef { legenda: string; url: string | null; versao: string | null }
+export interface DocRef { legenda: string; url: string | null; versao: string | null; id?: string | null; formato?: string | null }
 export interface PropostaElegibilidade {
   id: string; edital_id: string;
   tipo_participante: TipoParticipante; papel: Papel; natureza: Natureza; forma: Forma | null; estado: EstadoElegibilidade;
   condicao: string | null; territorio: string | null; evidencia: string; confianca: string | null;
   pendencia: string | null; observacao: string | null; condicoes_aplicaveis: string[];
-  documento: DocRef | null; retificacoes: DocRef[]; pagina: number | null;
+  documento: DocRef | null; retificacoes: DocRef[]; pagina: number | null; item?: string | null; documento_id?: string | null;
 }
 export type Leitura = { ok: true; proposta: PropostaElegibilidade } | { ok: false; id: string; edital_id: string; erro: string; bruto: string | null };
 
@@ -32,8 +34,14 @@ const docRef = (v: unknown): DocRef | null => {
   if (!v || typeof v !== "object") return null;
   const d = v as Record<string, unknown>;
   const legenda = texto(d.legenda);
-  return legenda ? { legenda, url: urlSegura(d.url), versao: texto(d.versao) } : null;
+  return legenda ? { legenda, url: urlSegura(d.url), versao: typeof d.versao === "number" ? String(d.versao) : texto(d.versao), id: texto(d.id), formato: texto(d.formato) } : null;
 };
+
+/** Resolve somente IDs reais pertencentes ao edital, inclusive os IDs recebidos no JSON. */
+export function documentoDaLinha(l: LinhaExtracaoElegibilidade, id: unknown): DocRef | null {
+  const d = l.oe_edital?.oe_documento?.find(d => d.id === id && d.edital_id === l.edital_id);
+  return d ? { id: d.id, legenda: d.rotulo, url: urlSegura(d.url), versao: String(d.versao), formato: d.formato } : null;
+}
 
 /** Interpreta o JSON de `valor`. Vocabulário fora do contrato não é adivinhado: a linha volta como ilegível, com o conteúdo bruto. */
 export function lerProposta(l: LinhaExtracaoElegibilidade): Leitura {
@@ -53,9 +61,9 @@ export function lerProposta(l: LinhaExtracaoElegibilidade): Leitura {
     condicao: texto(v.condicao), territorio: texto(v.territorio), evidencia: texto(v.evidencia) ?? texto(l.trecho_origem) ?? "",
     confianca: texto(v.confianca) ?? l.confianca, pendencia: texto(v.pendencia), observacao: texto(v.observacao),
     condicoes_aplicaveis: Array.isArray(v.condicoes_aplicaveis) ? v.condicoes_aplicaveis.map(texto).filter((t): t is string => !!t) : [],
-    documento: docRef(v.documento) ?? (urlSegura(l.url_origem) ? { legenda: "Documento oficial", url: urlSegura(l.url_origem), versao: null } : null),
+    documento: documentoDaLinha(l, l.documento_id ?? (v.documento as Record<string, unknown>)?.id ?? v.documento_id) ?? docRef(v.documento) ?? (urlSegura(l.url_origem) ? { legenda: "Documento oficial", url: urlSegura(l.url_origem), versao: null } : null),
     retificacoes: Array.isArray(v.retificacoes_consideradas) ? v.retificacoes_consideradas.map(docRef).filter((d): d is DocRef => !!d) : [],
-    pagina: l.pagina,
+    pagina: l.pagina, item: texto(v.item), documento_id: documentoDaLinha(l, l.documento_id ?? (v.documento as Record<string, unknown>)?.id ?? v.documento_id)?.id ?? null,
   } };
 }
 
@@ -177,7 +185,7 @@ export function decidirElegibilidade(p: PropostaElegibilidade, acao: AcaoPropost
     id, edital_id: p.edital_id, tipo_participante: c.tipo_participante, papel: c.papel, natureza: c.natureza,
     forma: FORMA_DO_ESTADO[c.estado] ?? null, estado: c.estado, condicao: c.condicao.trim() || null, territorio: c.territorio.trim() || null,
     status: "confirmado", confirmado_por: curador, confirmado_em: quando,
-    evidencias: [{ id: `${id}-ev`, elegibilidade_id: id, documento_id: null, versao: p.documento?.versao ?? null, item: null,
+    evidencias: [{ id: `${id}-ev`, elegibilidade_id: id, documento_id: p.documento_id ?? null, versao: p.documento?.versao ?? null, item: p.item ?? null,
       pagina: p.pagina?.toString() ?? null, url: p.documento?.url ?? null, trecho: p.evidencia, divergente: false }],
   } };
 }

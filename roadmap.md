@@ -49,3 +49,6 @@
 
 - [x] Operon API para Claude Code: endereço só de leitura protegido por chave, com publicados e pendentes (rascunho/em revisão), descartados nunca; 9 testes passaram.
 - [ ] Operon API: primeira consulta com a chave real. Bloqueio: a chave fica só com o usuário.
+
+- [x] Operon prévia: sete contrapartidas vigentes, sete superadas no histórico, revisão independente e documentos enriquecidos; 346 testes passaram e celular conferido com cópia real isolada, sem gravação ou publicação.
+- [ ] Operon contrapartidas: validação visual pela conta real de curador. Bloqueio: Supabase externo não disponibiliza sessão autenticada para teste automatizado; aguarda Alessandro na prévia.

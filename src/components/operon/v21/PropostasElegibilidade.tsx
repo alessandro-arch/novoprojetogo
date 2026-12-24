@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import FonteBadge from "@/components/operon/FonteBadge";
+import ContrapartidasEstruturadas from "./ContrapartidasEstruturadas";
 import MatrizElegibilidade, { EstadoBadge } from "@/components/operon/v21/Elegibilidade";
 import { naturezasDoFiltro, ROTULO_ESTADO, ROTULO_NATUREZA, ROTULO_PAPEL, ROTULO_TIPO, type EstadoElegibilidade, type Natureza, type Papel, type TipoParticipante } from "@/lib/operon-v21";
 import {
@@ -26,7 +27,7 @@ const ROTULO_ESFERA = { federal: "federal", estadual: "estadual", municipal: "mu
 const ROTULO_DECISAO = { aprovado: "Aprovada pela curadoria", editado: "Corrigida e aprovada pela curadoria", descartado: "Rejeitada pela curadoria" } as const;
 const NATUREZAS_GERAIS: Natureza[] = ["publica", "privada_sem_fins_lucrativos", "privada_com_fins_lucrativos", "nao_informado"];
 
-const LinkDoc = ({ d }: { d: DocRef }) => d.url
+export const LinkDoc = ({ d }: { d: DocRef }) => d.url
   ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-2 break-words">
       {d.legenda}{d.versao && `, versão ${d.versao}`}<ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /></a>
   : <span className="text-sm text-foreground">{d.legenda} (sem endereço registrado)</span>;
@@ -101,7 +102,10 @@ function CartaoProposta({ p, decisao, onDecidir, onDesfazer }: {
       <figcaption className="text-xs font-medium text-muted-foreground">Evidência documental{p.confianca && `, confiança ${p.confianca}`}{p.pagina != null && `, página ${p.pagina}`}</figcaption>
       {p.evidencia ? <blockquote className="border-l-2 border-border pl-2 text-sm text-foreground break-words">{p.evidencia}</blockquote>
         : <p className="text-sm text-destructive">Sem trecho de evidência.</p>}
+      {p.item && <p className="text-sm text-muted-foreground">Seção/item: {p.item}</p>}
+      {p.pagina == null && <p className="text-xs text-muted-foreground">Página não informada{p.documento?.formato === "odt" ? ": ODT sem paginação estável" : ""}.</p>}
       {p.documento && <LinkDoc d={p.documento} />}
+      {p.documento_id && <p className="break-all text-xs text-muted-foreground">Documento vinculado: {p.documento_id}</p>}
     </figure>
     {decisao
       ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
@@ -124,7 +128,7 @@ function CartaoProposta({ p, decisao, onDecidir, onDesfazer }: {
   </article>;
 }
 
-function CartaoEdital({ g, decisoes, onDecidir, onDesfazer }: { g: GrupoEdital; decisoes: Record<string, DecisaoElegibilidade>; onDecidir: (p: PropostaElegibilidade, a: AcaoProposta, c?: Correcao) => void; onDesfazer: (id: string) => void }) {
+function CartaoEdital({ g, decisoes, onDecidir, onDesfazer, contrapartidas, curador }: { contrapartidas: LinhaExtracaoElegibilidade[]; curador: string; g: GrupoEdital; decisoes: Record<string, DecisaoElegibilidade>; onDecidir: (p: PropostaElegibilidade, a: AcaoProposta, c?: Correcao) => void; onDesfazer: (id: string) => void }) {
   const r = resumoPropostas(g.propostas);
   const condicoes = [...new Set(g.propostas.flatMap(p => p.condicoes_aplicaveis))];
   const cp = contrapartida(condicoes);
@@ -154,17 +158,8 @@ function CartaoEdital({ g, decisoes, onDecidir, onDesfazer }: { g: GrupoEdital; 
       </section>
 
       <section className="space-y-2" aria-label="Contrapartida">
-        <h3 className="text-sm font-semibold text-foreground">Contrapartida</h3>
-        {cp.situacao === "desconhecida"
-          ? <p className="rounded-lg border border-dashed border-muted-foreground/60 p-3 text-sm text-foreground">Informação desconhecida: as propostas não tratam de contrapartida. Isso não significa que não há exigência.</p>
-          : <dl className="space-y-2 rounded-lg border border-border p-3 text-sm">
-              <div><dt className="font-medium text-foreground">Exigência</dt><dd className="text-muted-foreground">{cp.situacao === "obrigatoria" ? "Obrigatória" : cp.situacao === "nao_exigida" ? "O documento declara que não há exigência" : "Mencionada, sem declarar se é obrigatória"}{cp.modalidade && `, ${cp.modalidade.toLowerCase()}`}</dd>
-                {cp.declaracoes.map(t => <dd key={t} className="text-muted-foreground break-words">“{t}”</dd>)}</div>
-              <div><dt className="font-medium text-foreground">Critérios de cálculo</dt>
-                {cp.criterios.length ? cp.criterios.map(t => <dd key={t} className="text-muted-foreground break-words">“{t}”</dd>) : <dd className="text-muted-foreground">Pendente: não informados na proposta.</dd>}</div>
-              <div><dt className="font-medium text-foreground">Percentual da contrapartida</dt>
-                {cp.percentuais.length ? cp.percentuais.map(t => <dd key={t} className="text-muted-foreground">{t}</dd>) : <dd className="text-muted-foreground">{cp.situacao === "nao_exigida" ? "Não se aplica." : "Pendente: percentual ainda não informado. Não é ausência de exigência."}</dd>}</div>
-            </dl>}
+        <h3 className="text-sm font-semibold text-foreground">Contrapartida estruturada</h3>
+        <ContrapartidasEstruturadas linhas={contrapartidas} curador={curador} />
         {outras.length > 0 && <div className="space-y-1">
           <p className="text-sm font-medium text-foreground">Outras condições da chamada</p>
           <ul className="space-y-1 text-sm text-muted-foreground">{outras.map(t => { const tp = tipoParceria(t); return <li key={t} className="break-words">{t}{tp && <Badge variant="outline" className="ml-2">{ROTULO_PARCERIA[tp]}</Badge>}</li>; })}</ul>
@@ -191,7 +186,7 @@ function CartaoEdital({ g, decisoes, onDecidir, onDesfazer }: { g: GrupoEdital; 
 }
 
 /** Lista de propostas e decisões. As decisões ficam só nesta sessão: a matriz definitiva ainda não existe no banco. */
-export function PropostasElegibilidadeLista({ linhas, curador }: { linhas: LinhaExtracaoElegibilidade[]; curador: string }) {
+export function PropostasElegibilidadeLista({ linhas, curador, contrapartidas = [] }: { linhas: LinhaExtracaoElegibilidade[]; curador: string; contrapartidas?: LinhaExtracaoElegibilidade[] }) {
   const { toast } = useToast();
   const grupos = useMemo(() => agruparPorEdital(linhas), [linhas]);
   const [decisoes, setDecisoes] = useState<Record<string, DecisaoElegibilidade>>({});
@@ -211,7 +206,7 @@ export function PropostasElegibilidadeLista({ linhas, curador }: { linhas: Linha
         <div key={rotulo} className="rounded-xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{rotulo}</p><p className="text-xl font-bold text-foreground">{n}</p></div>)}
     </div>
     <p className="text-sm text-muted-foreground">{revisadas} de {r.total} revisadas nesta sessão. Nenhuma proposta é aprovada automaticamente.</p>
-    {grupos.map(g => <CartaoEdital key={g.edital.id} g={g} decisoes={decisoes} onDecidir={decidir}
+    {grupos.map(g => <CartaoEdital key={g.edital.id} g={g} contrapartidas={contrapartidas.filter(l => l.edital_id === g.edital.id)} curador={curador} decisoes={decisoes} onDecidir={decidir}
       onDesfazer={id => setDecisoes(a => { const { [id]: _, ...resto } = a; return resto; })} />)}
   </div>;
 }
@@ -224,8 +219,8 @@ export default function PropostasElegibilidade() {
     enabled: !!user,
     queryFn: async () => {
       const { data, error } = await supabase.from("oe_extracao")
-        .select("id, edital_id, campo, valor, trecho_origem, url_origem, pagina, confianca, status, created_at, oe_edital!inner(id, numero, ano, titulo, status_curadoria, url_oficial, oe_fonte(slug, nome))")
-        .eq("campo", CAMPO_ELEGIBILIDADE).eq("status", "pendente").order("created_at", { ascending: true });
+        .select("id, edital_id, campo, valor, trecho_origem, url_origem, documento_id, pagina, confianca, status, created_at, oe_edital!inner(id, numero, ano, titulo, status_curadoria, url_oficial, oe_fonte(slug, nome), oe_documento(id, edital_id, rotulo, tipo, url, versao, formato))")
+        .in("campo", [CAMPO_ELEGIBILIDADE, "contrapartida_estruturada"]).eq("status", "pendente").order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as LinhaExtracaoElegibilidade[];
     },
@@ -235,5 +230,5 @@ export default function PropostasElegibilidade() {
     <p>Não foi possível ler as propostas. Confira se a sua conta tem acesso de curadoria.</p>
     <Button size="sm" variant="outline" onClick={() => q.refetch()}>Tentar de novo</Button>
   </div>;
-  return <PropostasElegibilidadeLista linhas={q.data ?? []} curador={user?.user_metadata?.full_name || user?.email || "Curadoria"} />;
+  return <PropostasElegibilidadeLista linhas={q.data ?? []} contrapartidas={(q.data ?? []).filter(l => l.campo === "contrapartida_estruturada")} curador={user?.user_metadata?.full_name || user?.email || "Curadoria"} />;
 }
