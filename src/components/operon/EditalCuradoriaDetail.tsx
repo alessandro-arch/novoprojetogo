@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -302,15 +301,13 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
             <OperonIASugestao sugestao={sugestoes.resumo_tldr} aceitar={() => concluirSugestao("resumo_tldr")} descartar={() => concluirSugestao("resumo_tldr", true)} disabled={busy} />
           </div>
           {extQ.isError && <p className="text-xs text-destructive">Não foi possível carregar os valores extraídos.</p>}
-          {CAMPOS.map(({ key, label }) => {
+          {CAMPOS.filter(({ key }) => key !== "areas").map(({ key, label }) => {
             const x = extPorCampo[key];
             return (
               <div key={key} className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-1">
                   <Label>{key === "objetivo" && edital.oe_fonte?.slug === "fapes" ? "Finalidade" : label}</Label>
-                  {key === "areas"
-                    ? <Input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-                    : <Textarea rows={4} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />}
+                  <Textarea rows={4} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
                   {key !== "areas" && <OperonIASugestao sugestao={sugestoes[key]} aceitar={() => concluirSugestao(key)} descartar={() => concluirSugestao(key, true)} disabled={busy} />}
                 </div>
                 <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2 text-sm text-muted-foreground">

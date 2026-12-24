@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -90,20 +89,10 @@ export default function ValorCuradoria({ edital, onDirtyChange, onEntradaChange,
     <CardContent className="space-y-4">
       <p className="text-xs text-muted-foreground">Coleta oficial: Hermes. A confirmação exige observação específica deste edital; valores não informados permanecem sem confirmação.</p>
       <p className="text-sm text-muted-foreground">{base.valor_confirmado_em ? `Confirmado em ${fmtData(base.valor_confirmado_em, true)}.` : "Valor ainda não confirmado pela curadoria."}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1">
         <div className="space-y-1">
           <Label htmlFor="valor-reais">Valor (R$)</Label>
           <Input id="valor-reais" inputMode="decimal" placeholder="1.500.000,00" value={v.valor} onChange={e => setV({ ...v, valor: e.target.value })} aria-invalid={!!erro} aria-describedby="valor-erro" />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="valor-tipo">Tipo</Label>
-          <Select value={v.tipo} onValueChange={t => setV({ ...v, tipo: t as TipoValor | "__none__" })}>
-            <SelectTrigger id="valor-tipo"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.entries(ROTULO_TIPO_VALOR) as [TipoValor, string][]).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-              <SelectItem value="__none__">A definir</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
       <div className="space-y-1">
