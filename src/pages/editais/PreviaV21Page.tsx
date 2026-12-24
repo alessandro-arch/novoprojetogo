@@ -1,0 +1,33 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, FileText, FlaskConical } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import CuradoriaPrevia from "@/components/operon/v21/CuradoriaPrevia";
+import CatalogoPrevia from "@/components/operon/v21/CatalogoPrevia";
+
+export default function PreviaV21Page() {
+  const [params, setParams] = useSearchParams();
+  const aba = params.get("aba") === "catalogo" ? "catalogo" : "curadoria";
+  return <div className="min-h-screen bg-background">
+    <header className="border-b border-border bg-card">
+      <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-primary"><FileText className="h-5 w-5 text-primary-foreground" aria-hidden="true" /></div>
+          <div><h1 className="text-lg font-bold font-heading text-foreground">Operon Editais</h1><p className="text-xs text-muted-foreground">Prévia do contrato de dados v2.1</p></div>
+        </div>
+        <Button asChild variant="ghost" size="sm"><Link to="/editais/curadoria"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Voltar à curadoria</Link></Button>
+      </div>
+    </header>
+    <main className="container mx-auto space-y-6 px-4 py-6">
+      <div role="note" className="flex gap-3 rounded-xl border border-info/40 bg-info-light p-4 text-sm text-foreground">
+        <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-info" aria-hidden="true" />
+        <p><span className="font-semibold">Prévia para avaliação, com dados de exemplo.</span> Estas telas não leem nem gravam nada no banco. As tabelas novas ainda não existem em produção: dependem da migração, que só é executada com a sua aprovação. A curadoria e o portal atuais continuam como estão.</p>
+      </div>
+      <Tabs value={aba} onValueChange={v => setParams({ aba: v })}>
+        <TabsList><TabsTrigger value="curadoria">Curadoria</TabsTrigger><TabsTrigger value="catalogo">Catálogo do usuário</TabsTrigger></TabsList>
+        <TabsContent value="curadoria" className="mt-4"><CuradoriaPrevia /></TabsContent>
+        <TabsContent value="catalogo" className="mt-4"><CatalogoPrevia /></TabsContent>
+      </Tabs>
+    </main>
+  </div>;
+}

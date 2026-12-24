@@ -214,7 +214,7 @@ export function apresentarPrazo(l: Pick<LinhaRodada, "prazo_fim" | "data_oficial
   if (l.prazo_estado === "conflito_de_fuso")
     return { data, horario: null, aviso: "Horário em conferência na fonte oficial. Confirme no edital." };
   if (l.prazo_estado !== "confirmado" || !l.hora_declarada?.trim())
-    return { data, horario: null, aviso: "Horário não declarado no edital. Não presuma 23h59." };
+    return { data, horario: null, aviso: "Horário não declarado no edital. Confira a fonte oficial." };
   const brasilia = ehBrasilia(l.fuso_original);
   const declarado = `${l.hora_declarada.trim()} (${brasilia ? "horário de Brasília" : l.fuso_original})`;
   const convertido = !brasilia && ms != null

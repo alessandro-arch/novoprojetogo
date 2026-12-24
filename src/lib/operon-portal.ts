@@ -21,6 +21,8 @@ export const rotuloEvento = (tipo: string) => EVENTOS_OPERON[tipo] ?? tipo.repla
 export const normalizarBusca = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 export const numeroEdital = (e: EditalRow) => !e.numero || e.numero.trim().toLowerCase().replace(/\s/g, "") === "s/n" ? "Sem número" : `${e.numero}${e.ano ? `/${e.ano}` : ""}`;
 export const temRestricaoIes = (e: EditalRow) => ["exclui_privadas_com_fins_lucrativos", "somente_publicas"].includes(e.restricao_ies ?? "");
+/** Valor novo do contrato v2.1: documentos oficiais divergem. Não é restrição confirmada nem autorização. */
+export const restricaoIesEmEsclarecimento = (e: EditalRow) => e.restricao_ies === "pendente_conflito";
 export const prazoEdital = (e: EditalRow, agora = Date.now()) => {
   if (situacaoEdital(e, agora) !== "aberto") return null;
   const rodada = rodadaVigente(e.oe_rodada, agora);

@@ -133,7 +133,7 @@ describe("Operon v2.1: catálogo público", () => {
     expect(ids(filtrar({ visao: "nacional", tipo: "ict", natureza: "privada_com_fins_lucrativos" }).lista)).toEqual(["ex-confap-116", "ex-cnpq-40"]);
     expect(ids(filtrar({ visao: "nacional", tipo: "ict", papel: "proponente" }).lista)).toEqual([]);
     // sem classificação confirmada, a chamada é contada à parte e não entra como elegível
-    expect(ids(empresa.semInformacao)).toEqual(["ex-antiga"]);
+    expect(ids(empresa.semInformacao)).toEqual(["ex-capes-11", "ex-antiga"]);
   });
 });
 

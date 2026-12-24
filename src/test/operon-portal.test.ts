@@ -121,3 +121,12 @@ describe("Consultas públicas e acompanhamento", () => {
     await expect(alterarSeguimento("edital", "usuario", true)).rejects.toThrow("Falha");
   });
 });
+describe("restrição para IES em esclarecimento (contrato v2.1)", () => {
+  it("pendente_conflito não é restrição confirmada nem ausência de aviso", async () => {
+    const { restricaoIesEmEsclarecimento, temRestricaoIes } = await import("@/lib/operon-portal");
+    const e = { restricao_ies: "pendente_conflito" } as never;
+    expect(temRestricaoIes(e)).toBe(false);
+    expect(restricaoIesEmEsclarecimento(e)).toBe(true);
+    expect(restricaoIesEmEsclarecimento({ restricao_ies: null } as never)).toBe(false);
+  });
+});

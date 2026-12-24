@@ -43,6 +43,7 @@ import FontesPage from "./pages/editais/FontesPage";
 import ColetasPage from "./pages/editais/ColetasPage";
 import EditalFichaPage from "./pages/editais/EditalFichaPage";
 import EditaisLogin from "./pages/editais/EditaisLogin";
+import PreviaV21Page from "./pages/editais/PreviaV21Page";
 import OperonAccessGate from "./components/operon/OperonAccessGate";
 
 const queryClient = new QueryClient();
@@ -66,6 +67,7 @@ const App = () => (
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["icca_admin"]}><AdminPanel /></ProtectedRoute>} />
               <Route path="/editais/login" element={<EditaisLogin />} />
+              <Route path="/editais/curadoria/previa-v21" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><PreviaV21Page /></ProtectedRoute>} />
               <Route path="/editais/curadoria" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><CuradoriaPage /></ProtectedRoute>} />
               {/* TODO: controle por plano e afiliação institucional em etapa posterior */}
               <Route path="/editais" element={<ProtectedRoute loginPath="/editais/login"><OperonAccessGate><OperonLayout /></OperonAccessGate></ProtectedRoute>}>

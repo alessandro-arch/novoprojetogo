@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -126,6 +126,7 @@ const CuradoriaPage = () => {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [trocaPendente, setTrocaPendente] = useState<(() => void) | null>(null);
+  const navigate = useNavigate();
   const mudar = (acao: () => void) => {
     if (saving) return;
     if (dirty) setTrocaPendente(() => acao);
@@ -250,6 +251,7 @@ const CuradoriaPage = () => {
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <AdminReturnLink onNavigate={mudar} />
+            <Button variant="ghost" size="sm" onClick={() => mudar(() => navigate("/editais/curadoria/previa-v21"))}>Prévia v2.1</Button>
             <Button asChild variant="ghost" size="sm"><Link to="/editais"><ArrowLeft className="w-4 h-4 mr-1" /> Voltar</Link></Button>
             <OperonUserMenu onNavigate={mudar} />
           </div>
