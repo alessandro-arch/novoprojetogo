@@ -14,14 +14,14 @@ import Cronograma from "@/components/operon/v21/Cronograma";
 import { cn } from "@/lib/utils";
 import {
   atualizacoesPendentes, CAMPO_PUBLICADO, confirmarElegibilidade, decidirProposta, linkEvidencia, pendenciasPublicacao,
-  rodadasDeInscricao, ROTULO_RESTRICAO, type FichaV21, type PropostaExtracao,
+  propostaSemEquivalentePublicado, rodadasDeInscricao, ROTULO_PROPOSTA_RESTRICAO, ROTULO_RESTRICAO, type FichaV21, type PropostaExtracao,
 } from "@/lib/operon-v21";
 import { AGORA_EXEMPLO, CURADORA_EXEMPLO, FICHAS_EXEMPLO } from "@/lib/operon-v21-exemplos";
 
 const STATUS: Record<string, string> = { rascunho: "Rascunho", em_revisao: "Em revisão", publicado: "Publicado", descartado: "Descartado" };
 const ROTULO_CAMPO: Record<string, string> = { restricao_ies: "Restrição para IES", hora_declarada: "Horário limite da submissão" };
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const rotuloValor = (campo: string, v: string | null) => v == null || v === "" ? "em branco" : campo === "restricao_ies" ? ROTULO_RESTRICAO[v] ?? v : v;
+const rotuloValor = (campo: string, v: string | null) => v == null || v === "" ? "em branco" : campo === "restricao_ies" ? ROTULO_PROPOSTA_RESTRICAO[v] ?? v : v;
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function Proposta({ ficha, p, onDecidir }: { ficha: FichaV21; p: PropostaExtracao; onDecidir: (id: string, acao: "aceitar" | "editar" | "rejeitar", valor?: string, rodadaId?: string) => void }) {
@@ -34,6 +34,7 @@ function Proposta({ ficha, p, onDecidir }: { ficha: FichaV21; p: PropostaExtraca
   const link = linkEvidencia({ documento_id: p.documento_id, url: p.url_origem, pagina: p.pagina?.toString() ?? null }, ficha.documentos);
   const doc = ficha.documentos.find(d => d.id === p.documento_id);
   const pendente = p.status === "pendente";
+  const semEquivalente = propostaSemEquivalentePublicado(p);
   return <div className="space-y-3 rounded-xl border border-border p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-semibold text-foreground">{ROTULO_CAMPO[campo] ?? campo}</p>
@@ -58,6 +59,7 @@ function Proposta({ ficha, p, onDecidir }: { ficha: FichaV21; p: PropostaExtraca
         <p className="text-xs text-muted-foreground">A sugestão não altera este valor sozinha.</p>
       </div>
     </div>
+    {pendente && semEquivalente && <p className="rounded-lg border border-border bg-accent p-2 text-sm text-foreground">Esta sugestão não tem valor equivalente no campo publicado. Registre a incompatibilidade na matriz abaixo, que a distingue de proibição, e use Editar para escolher o resumo publicado, ou rejeite.</p>}
     {pendente && <div className="space-y-3">
       {campo === "hora_declarada" && rodadas.length > 1 && <div className="space-y-1 max-w-xs">
         <Label htmlFor={`rod-${p.id}`}>Rodada a que o horário se refere</Label>
@@ -74,7 +76,7 @@ function Proposta({ ficha, p, onDecidir }: { ficha: FichaV21; p: PropostaExtraca
       <div className="flex flex-wrap gap-2">
         {editando
           ? <><Button size="sm" onClick={() => onDecidir(p.id, "editar", valor, rodadaId)}>Salvar valor editado</Button><Button size="sm" variant="ghost" onClick={() => setEditando(false)}>Cancelar</Button></>
-          : <><Button size="sm" onClick={() => onDecidir(p.id, "aceitar", undefined, rodadaId)}>Aceitar</Button>
+          : <><Button size="sm" disabled={semEquivalente} onClick={() => onDecidir(p.id, "aceitar", undefined, rodadaId)}>Aceitar</Button>
               <Button size="sm" variant="outline" onClick={() => setEditando(true)}>Editar</Button>
               <Button size="sm" variant="outline" onClick={() => onDecidir(p.id, "rejeitar")}>Rejeitar</Button></>}
       </div>

@@ -73,6 +73,33 @@ select t.caso('V5 tipo, natureza e papel sao independentes: a mesma IES com fins
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma, condicao) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000e1','ies','parceira','privada_com_fins_lucrativos','condicionado','condicionada','Sem repasse de recursos');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000d1','3.4','Instituicoes com fins lucrativos podem ser parceiras, sem repasse');
   select t.exige((select count(distinct estado) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ies' and natureza='privada_com_fins_lucrativos' and papel in ('executora','parceira')) = 2) $q$);
+-- ---------- V2.2 · incompatibilidade jurídica × vedação declarada (contrato 3.1.2, T1-incomp) ----------
+select t.caso('I1 edital que so admite ICT: IES com fins lucrativos fica incompativel_juridicamente, nao proibido', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, url, item, trecho) values ('00000000-0000-0000-0000-000000000301','https://exemplo.test/cnpq27.pdf','3.1','Poderao ser executoras as ICT');
+  select t.exige((select estado from oe_elegibilidade where id='00000000-0000-0000-0000-000000000301') = 'incompativel_juridicamente');
+  select t.exige((select estado from oe_elegibilidade where id='00000000-0000-0000-0000-000000000102') = 'proibido');
+  select t.exige((select count(distinct estado) from oe_elegibilidade where id in ('00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-000000000102')) = 2, 'vedacao declarada e incompatibilidade receberam o mesmo estado') $q$);
+select t.caso('I2 incompatibilidade juridica sem o trecho que exige a categoria e bloqueada', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente') $q$);
+select t.caso('I3 incompatibilidade juridica com forma proibida e bloqueada (proibida e so vedacao declarada)', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente','proibida') $q$);
+select t.caso('I3 incompatibilidade juridica com forma direta e bloqueada', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente','direta') $q$);
+select t.caso('I4 ICT com fins lucrativos continua rejeitada, tambem como incompativel_juridicamente', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e3','ict','executora','privada_com_fins_lucrativos','incompativel_juridicamente') $q$);
+select t.caso('I5 o coletor propoe incompatibilidade juridica com evidencia, sem confirmar', 'ok', 'operon_coletor', null, $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, url, item, trecho) values ('00000000-0000-0000-0000-000000000302','https://exemplo.test/cnpq27.pdf','3.1','Poderao ser executoras as ICT');
+  select t.exige((select status = 'proposto' from oe_elegibilidade where id='00000000-0000-0000-0000-000000000302')) $q$);
+select t.caso('I6 incompatibilidade juridica confirmada pela curadoria nao bloqueia a publicacao', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000303','00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, url, item, trecho) values ('00000000-0000-0000-0000-000000000303','https://exemplo.test/cnpq27.pdf','3.1','Poderao ser executoras as ICT');
+  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000303';
+  update oe_edital set restricao_ies='outra', status_curadoria='publicado' where id='00000000-0000-0000-0000-0000000000e3';
+  select t.exige((select status_curadoria from oe_edital where id='00000000-0000-0000-0000-0000000000e3') = 'publicado') $q$);
+select t.caso('I7 incompatibilidade juridica NAO entra no campo publicado restricao_ies (vocabulario do contrato 3.5)', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  update oe_edital set restricao_ies='incompativel_juridicamente' where id='00000000-0000-0000-0000-0000000000e3' $q$);
 select t.caso('Estado afirmativo sem evidencia e bloqueado', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','empresa','executora','privada_com_fins_lucrativos','permitido') $q$);
 

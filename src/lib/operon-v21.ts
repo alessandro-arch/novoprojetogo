@@ -5,7 +5,7 @@ export type TipoParticipante = "ies" | "ict" | "empresa" | "pesquisador" | "orga
 export type Papel = "proponente" | "executora" | "coexecutora" | "parceira" | "beneficiaria";
 export type Natureza = "publica" | "privada_sem_fins_lucrativos" | "privada_com_fins_lucrativos" | "nao_aplicavel" | "nao_informado";
 export type Forma = "direta" | "condicionada" | "proibida";
-export type EstadoElegibilidade = "permitido" | "proibido" | "condicionado" | "nao_informado" | "pendente_analise" | "conflito_documental";
+export type EstadoElegibilidade = "permitido" | "proibido" | "condicionado" | "nao_informado" | "pendente_analise" | "conflito_documental" | "incompativel_juridicamente";
 export type PrazoEstado = "confirmado" | "desconhecido" | "conflito_de_fuso";
 export type Etapa = "submissao" | "julgamento" | "recurso" | "resultado_preliminar" | "resultado_final" | "contratacao";
 
@@ -67,6 +67,7 @@ export const ROTULO_NATUREZA: Record<Natureza, string> = {
 export const ROTULO_ESTADO: Record<EstadoElegibilidade, string> = {
   permitido: "Permitido", proibido: "Proibido", condicionado: "Condicionado",
   nao_informado: "Edital não informa", pendente_analise: "Análise pendente", conflito_documental: "Conflito entre documentos",
+  incompativel_juridicamente: "Incompatível por lei",
 };
 export const ROTULO_ETAPA: Record<Etapa, string> = {
   submissao: "Submissão", julgamento: "Julgamento", recurso: "Recurso",
@@ -77,11 +78,22 @@ export const ROTULO_RESTRICAO: Record<string, string> = {
   somente_publicas: "Somente IES públicas", outra: "Outra restrição", nao_informado: "Edital não informa",
   pendente_conflito: "Em esclarecimento: documentos oficiais divergem",
 };
+/** Valor que o coletor propõe mas que não existe no campo publicado (contrato 3.5): vai para a matriz, não para o resumo. */
+export const ROTULO_PROPOSTA_RESTRICAO: Record<string, string> = {
+  ...ROTULO_RESTRICAO, incompativel_juridicamente: "Incompatível por lei, sem vedação expressa no edital",
+};
+export const propostaSemEquivalentePublicado = (p: Pick<PropostaExtracao, "campo" | "valor">) =>
+  p.campo === "restricao_ies_sugerida" && !!p.valor && !(p.valor in ROTULO_RESTRICAO);
 export const CAMPO_PUBLICADO: Record<string, string> = { restricao_ies_sugerida: "restricao_ies", hora_limite_sugerida: "hora_declarada" };
 
 // ---------------------------------------------------------------- tipo × natureza (v2.2)
 
-export const BASE_LEGAL_ICT = "Lei nº 10.973/2004, art. 2º, V";
+export const BASE_LEGAL_ICT = "Lei nº 10.973/2004, art. 2º, V, e Decreto nº 9.283/2018, art. 2º, IV e V";
+/** Proibido é vedação declarada no edital. Incompatível é ausência da categoria exigida, por definição legal. Nunca se mostram iguais. */
+export const EXPLICACAO_ESTADO: Partial<Record<EstadoElegibilidade, string>> = {
+  proibido: "Vedação declarada: o edital exclui expressamente este participante.",
+  incompativel_juridicamente: `O edital não veda este participante expressamente. Ele exige uma categoria da qual este participante não faz parte por definição legal (${BASE_LEGAL_ICT}). Confira se a chamada admite outra forma de participação.`,
+};
 /** Naturezas que cada tipo admite. Tipo, natureza e papel são dimensões independentes. */
 export const NATUREZAS_POR_TIPO: Partial<Record<TipoParticipante, Natureza[]>> = {
   ies: ["publica", "privada_sem_fins_lucrativos", "privada_com_fins_lucrativos"],
@@ -149,7 +161,7 @@ export function linkEvidencia(e: Pick<Evidencia, "documento_id" | "url" | "pagin
   return pagina && !base.includes("#") ? `${base}#page=${pagina}` : base;
 }
 
-export type RespostaPerfil = "permitido" | "condicionado" | "proibido" | "em_esclarecimento" | "sem_informacao" | "combinacao_invalida";
+export type RespostaPerfil = "permitido" | "condicionado" | "proibido" | "incompativel" | "em_esclarecimento" | "sem_informacao" | "combinacao_invalida";
 export interface PerfilParticipante { tipo: TipoParticipante; natureza?: Natureza | null; papel?: Papel | null }
 const GENERICA: Natureza[] = ["nao_informado", "nao_aplicavel"];
 
@@ -175,17 +187,22 @@ export function respostaParaPerfil(ficha: Pick<FichaV21, "elegibilidade">, perfi
     else if (estados.includes("condicionado")) respostas.push("condicionado");
     else if (estados.includes("conflito_documental")) respostas.push("em_esclarecimento");
     else if (estados.every(e => e === "proibido")) respostas.push("proibido");
+    // incompatibilidade jurídica nunca é respondida como "proibido": o edital não vedou
+    else if (estados.every(e => e === "proibido" || e === "incompativel_juridicamente")) respostas.push("incompativel");
     else respostas.push("sem_informacao");
   }
-  const ordem: RespostaPerfil[] = ["permitido", "condicionado", "em_esclarecimento", "proibido", "sem_informacao"];
+  const ordem: RespostaPerfil[] = ["permitido", "condicionado", "em_esclarecimento", "incompativel", "proibido", "sem_informacao"];
   return ordem.find(r => respostas.includes(r)) ?? "sem_informacao";
 }
 
 /** Destaque público de restrição a IES com fins lucrativos, sem tratar lacuna como autorização. Regras para empresas não contam aqui. */
-export function avisoFinsLucrativos(ficha: Pick<FichaV21, "elegibilidade" | "restricao_ies">): { tom: "restricao" | "esclarecimento"; texto: string } | null {
+export function avisoFinsLucrativos(ficha: Pick<FichaV21, "elegibilidade" | "restricao_ies">): { tom: "restricao" | "esclarecimento" | "incompatibilidade"; texto: string } | null {
   const linhas = ficha.elegibilidade.filter(l => l.status === "confirmado" && l.tipo_participante === "ies" && l.natureza === "privada_com_fins_lucrativos");
   if (ficha.restricao_ies === "pendente_conflito" || linhas.some(l => l.estado === "conflito_documental"))
     return { tom: "esclarecimento", texto: "Participação de instituições com fins lucrativos em esclarecimento: os documentos oficiais divergem." };
+  // a matriz confirmada prevalece sobre o resumo: sem vedação declarada, não se anuncia "exclui"
+  if (linhas.some(l => l.estado === "incompativel_juridicamente") && !linhas.some(l => l.estado === "proibido"))
+    return { tom: "incompatibilidade", texto: "O edital exige uma categoria, como ICT, que por lei não inclui instituições privadas com fins lucrativos. Não há vedação expressa no edital." };
   if (ficha.restricao_ies === "exclui_privadas_com_fins_lucrativos" || ficha.restricao_ies === "somente_publicas" || linhas.some(l => l.estado === "proibido"))
     return { tom: "restricao", texto: ficha.restricao_ies === "somente_publicas" ? "Restrito a instituições públicas." : "Exclui instituições privadas com fins lucrativos." };
   return null;
@@ -347,6 +364,7 @@ export function decidirProposta(ficha: FichaV21, propostaId: string, d: Decisao)
 
   if (d.acao !== "rejeitar") {
     if (proposta.campo === "restricao_ies_sugerida") {
+      if (valor === "incompativel_juridicamente") throw new Error("Incompatibilidade jurídica não é um valor do campo publicado. Registre-a na matriz de elegibilidade e use Editar para escolher o resumo publicado.");
       if (!(valor in ROTULO_RESTRICAO)) throw new Error("Valor fora do vocabulário de restrição para IES.");
       anterior = ficha.restricao_ies;
       proxima.restricao_ies = valor;
@@ -378,7 +396,7 @@ export function confirmarElegibilidade(ficha: FichaV21, id: string, curador: str
   const problema = problemaCombinacao(linha.tipo_participante, linha.natureza);
   if (problema && problema.codigo !== "natureza_fora_do_padrao") throw new Error(problema.texto);
   if (problema && !linha.evidencias.length) throw new Error(problema.texto);
-  if (["permitido", "proibido", "condicionado"].includes(linha.estado) && !linha.evidencias.length)
+  if (["permitido", "proibido", "condicionado", "incompativel_juridicamente"].includes(linha.estado) && !linha.evidencias.length)
     throw new Error("Sem evidência oficial não há o que confirmar.");
   if (linha.estado === "conflito_documental" && evidenciasDivergentes(linha).length < 2)
     throw new Error("Conflito documental exige duas evidências divergentes.");

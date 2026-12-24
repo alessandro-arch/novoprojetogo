@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Bell, BellRing, Scale } from "lucide-react";
+import { AlertTriangle, Bell, BellRing, Landmark, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,8 +31,9 @@ function Filtro({ id, rotulo, valor, opcoes, onChange }: { id: string; rotulo: s
 const AvisoRestricao = ({ ficha }: { ficha: FichaV21 }) => {
   const a = avisoFinsLucrativos(ficha);
   if (!a) return null;
-  const Icone = a.tom === "restricao" ? AlertTriangle : Scale;
-  return <p className={`flex gap-2 rounded-lg border p-2 text-sm text-foreground ${a.tom === "restricao" ? "border-destructive/50 bg-destructive/10" : "border-warning/60 bg-warning-light"}`}>
+  const Icone = a.tom === "restricao" ? AlertTriangle : a.tom === "incompatibilidade" ? Landmark : Scale;
+  const classe = a.tom === "restricao" ? "border-destructive/50 bg-destructive/10" : a.tom === "incompatibilidade" ? "border-2 border-dotted border-primary/60 bg-accent" : "border-warning/60 bg-warning-light";
+  return <p className={`flex gap-2 rounded-lg border p-2 text-sm text-foreground ${classe}`}>
     <Icone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{a.texto} Confirme se a sua instituição pode participar.</span></p>;
 };
 

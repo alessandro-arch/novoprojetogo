@@ -117,9 +117,11 @@ create table if not exists public.oe_elegibilidade (
                        ('publica','privada_sem_fins_lucrativos','privada_com_fins_lucrativos',
                         'nao_aplicavel','nao_informado')),
   forma              text check (forma in ('direta','condicionada','proibida')),
-  estado             text not null check (estado in
+  -- [V2.2-05] incompativel_juridicamente: o edital exige uma categoria da qual o participante
+  -- não faz parte por definição legal, SEM vedá-lo expressamente. Não é o mesmo que proibido.
+  estado             text not null constraint oe_elegibilidade_estado_check check (estado in
                        ('permitido','proibido','condicionado','nao_informado',
-                        'pendente_analise','conflito_documental')),
+                        'pendente_analise','conflito_documental','incompativel_juridicamente')),
   condicao           text,
   territorio         text,
   status             text not null default 'proposto' check (status in ('proposto','confirmado')),
@@ -147,8 +149,10 @@ create table if not exists public.oe_elegibilidade (
     not ((estado = 'condicionado' or forma = 'condicionada') and coalesce(btrim(condicao),'') = '')),
   constraint oe_elegibilidade_direta_ok check (
     not (forma='direta' and coalesce(btrim(condicao),'')<>'')),
+  -- [V2.2-05] incompatibilidade jurídica não tem forma de participação: "proibida" é só para
+  -- vedação declarada (já barrado em forma_ok) e "direta"/"condicionada" seriam contraditórias.
   constraint oe_elegibilidade_sem_forma_ok check (
-    estado not in ('nao_informado','pendente_analise') or forma is null),
+    estado not in ('nao_informado','pendente_analise','incompativel_juridicamente') or forma is null),
   -- [REV3-07] nos dois sentidos: proposta não carrega nome de quem confirmou
   constraint oe_elegibilidade_confirmacao_ok check (
        (status = 'confirmado' and confirmado_por is not null and confirmado_em is not null)
@@ -176,6 +180,22 @@ begin
   end if;
 end $$;
 
+-- [V2.2-05] banco em que a tabela já existia sem o estado incompativel_juridicamente: troca os
+-- dois checks pela versão atual. É só ampliação de vocabulário; nenhuma linha é alterada.
+alter table public.oe_elegibilidade drop constraint if exists oe_elegibilidade_estado_check;
+alter table public.oe_elegibilidade add constraint oe_elegibilidade_estado_check check (estado in
+  ('permitido','proibido','condicionado','nao_informado','pendente_analise','conflito_documental',
+   'incompativel_juridicamente'));
+alter table public.oe_elegibilidade drop constraint if exists oe_elegibilidade_sem_forma_ok;
+alter table public.oe_elegibilidade add constraint oe_elegibilidade_sem_forma_ok check (
+  estado not in ('nao_informado','pendente_analise','incompativel_juridicamente') or forma is null);
+
+comment on column public.oe_elegibilidade.estado is
+  'permitido, proibido e condicionado: o que o edital declara. incompativel_juridicamente: o edital '
+  'exige uma categoria (ex.: ICT) da qual o participante nao faz parte por definicao legal, sem '
+  'veda-lo expressamente; nao se confunde com proibido (vedacao declarada). Antes de registrar '
+  'proibido, verificar se ha outra categoria permitida no mesmo edital. nao_informado e '
+  'pendente_analise nunca equivalem a permitido.';
 comment on column public.oe_elegibilidade.natureza is
   'Natureza juridica do participante, dimensao independente de tipo_participante e de papel. '
   'IES: publica, privada_sem_fins_lucrativos ou privada_com_fins_lucrativos. '
@@ -330,7 +350,8 @@ begin
     raise exception 'Elegibilidade % esta em conflito_documental com % evidencia(s) divergente(s) de origens distintas; sao exigidas 2.',
                     _id, v_div using errcode = '23514';
   end if;
-  if v_estado in ('permitido','proibido','condicionado') and v_tot < 1 then
+  -- [V2.2-05] incompatibilidade jurídica também exige o trecho que estabelece a categoria exigida
+  if v_estado in ('permitido','proibido','condicionado','incompativel_juridicamente') and v_tot < 1 then
     raise exception 'Elegibilidade % esta como % e nao tem nenhuma evidencia oficial.', _id, v_estado
       using errcode = '23514';
   end if;

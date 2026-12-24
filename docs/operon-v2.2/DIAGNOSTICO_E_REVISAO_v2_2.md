@@ -6,7 +6,7 @@ Este pacote substitui o da v2.1 (revisão 3). Os arquivos foram renomeados para 
 das seções 1 a 7 continua valendo, com os acréscimos abaixo, marcados no SQL com `[V2.2-nn]`.
 **Nada foi executado em produção, nenhuma ficha curada foi alterada e nada foi publicado.**
 
-Base: Lei nº 10.973/2004, art. 2º, V. ICT é entidade pública ou privada **sem** fins lucrativos.
+Base: Lei nº 10.973/2004, art. 2º, V, e Decreto nº 9.283/2018, art. 2º, IV e V. ICT é entidade pública ou privada **sem** fins lucrativos.
 Não existe ICT privada com fins lucrativos.
 
 | Regra | Banco (fase A) | Telas e filtros |
@@ -34,10 +34,40 @@ citando a lei; ICT de natureza desconhecida aceita como proposta com o trecho or
 confirmação; IES sem fins permitida e com fins proibida no mesmo edital e papel; chamada empresarial
 confirmada sem nenhuma linha de IES; empresa pública só confirmada com evidência. Nas telas, 25 testes.
 
-Pendente de conferência: o texto do contrato v2.2 do Hermes não foi enviado. Estes scripts seguem a
-regra do prompt corretivo; quando o contrato chegar, é preciso conferir se ele usa os mesmos nomes
-(`nao_informado` para natureza desconhecida de ICT) e se o coletor já deixou de propor
-`ict` × `privada_com_fins_lucrativos`, porque essas gravações passarão a ser recusadas.
+## 0.1 Conferência com o contrato v2.2, o changelog e o prompt ajustado (recebidos em 24/12/2026)
+
+Os três documentos foram lidos na íntegra e comparados com este pacote. Uma lacuna foi encontrada e
+corrigida, marcada no SQL com `[V2.2-05]`: **o estado `incompativel_juridicamente` não existia** no
+esquema proposto nem nas telas, porque o prompt corretivo anterior não o mencionava.
+
+| Item do contrato v2.2 | Situação | Onde |
+|---|---|---|
+| 2.3.1 e 9.2: `ict` × `privada_com_fins_lucrativos` rejeitada pelo banco | já estava | check `oe_elegibilidade_ict_natureza_ok` e trigger; testes V2 (7 casos) |
+| T1-neg: rejeitada em qualquer estado, mensagem cita a lei; `empresa` × com fins aceita | já estava | V2, V4 |
+| 3.2 e 9.2: estado `incompativel_juridicamente` | **acrescentado agora** | check de `estado`; sem forma de participação; exige evidência; testes I1 a I7 |
+| 3.1.2 e critério 9c: incompatibilidade aparece diferente de proibição | **acrescentado agora** | selo, cor, ícone e texto próprios na matriz, no cartão e na ficha pública |
+| T1-incomp: CNPq 27 incompatível, CAPES 11 proibido, nunca o mesmo estado | **acrescentado agora** | banco: I1 · telas: teste 1c, com o exemplo CNPq 27/2026 |
+| Critério 9 e T1: IES com e sem fins lucrativos lado a lado | já estava | T1 · teste 1; o trecho do exemplo CAPES passou a ser o texto decisivo do changelog |
+| CNPq 35 e 40: alternativas, `sem_restricao` | já estava | exemplo CNPq 40 |
+| Nomenclatura ambígua vai para revisão humana com o texto original | já estava | V3 |
+| Demais critérios (2 a 8, 10 a 14) e testes T2 a T5 | já estavam | seção 5 do histórico abaixo |
+
+**Resultado desta conferência: 111 de 111 testes de comportamento e 16 de 16 etapas de ambiente**
+no PostgreSQL isolado (eram 103), e 27 testes das telas (eram 25).
+
+Pontos que continuam abertos, por dependerem de decisão ou da execução da migração:
+
+1. **Proposta `incompativel_juridicamente` em `restricao_ies_sugerida`.** O coletor já gravou uma
+   (CNPq 27/2026), mas o campo publicado `restricao_ies` não tem esse valor (contrato 3.5) e o check
+   de produção o rejeitaria. Nesta prévia a sugestão não pode ser aceita como está: a incompatibilidade
+   é registrada na matriz e a curadoria escolhe o resumo publicado em "Editar". Falta decidir se o
+   vocabulário publicado ganha esse valor ou se o resumo fica como `outra`.
+2. **Propostas `base_legal_ict`** (7 em `oe_extracao`): são evidência de apoio. A prévia ainda não as
+   lista; a base legal aparece no texto do estado.
+3. **Telas reais.** Curadoria e portal em produção seguem como estão. Só podem ler as tabelas novas
+   depois que a fase A for executada, com aprovação.
+4. **Nomes de arquivo.** O prompt cita `migracao_v2_1.sql`; neste pacote o script equivalente,
+   corrigido, é `migracao_v2_2_fase_a.sql`. Nenhuma coluna foi renomeada.
 
 ---
 

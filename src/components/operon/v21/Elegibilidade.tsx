@@ -1,9 +1,9 @@
-import { AlertCircle, Ban, Check, CircleHelp, ExternalLink, Hourglass, Scale, ShieldAlert } from "lucide-react";
+import { AlertCircle, Ban, Check, CircleHelp, ExternalLink, Hourglass, Landmark, Scale, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
-  evidenciasDivergentes, linkEvidencia, matrizElegibilidade, problemaCombinacao, semValor, ROTULO_ESTADO, ROTULO_NATUREZA, ROTULO_PAPEL, ROTULO_TIPO,
+  evidenciasDivergentes, EXPLICACAO_ESTADO, linkEvidencia, matrizElegibilidade, problemaCombinacao, semValor, ROTULO_ESTADO, ROTULO_NATUREZA, ROTULO_PAPEL, ROTULO_TIPO,
   type DocumentoOficial, type Elegibilidade, type EstadoElegibilidade, type Evidencia,
 } from "@/lib/operon-v21";
 
@@ -15,6 +15,8 @@ const ESTILO: Record<EstadoElegibilidade, { Icone: typeof Check; classe: string;
   nao_informado: { Icone: CircleHelp, classe: "border-border bg-muted", icone: "text-muted-foreground" },
   pendente_analise: { Icone: Hourglass, classe: "border-dashed border-muted-foreground/60 bg-background", icone: "text-muted-foreground" },
   conflito_documental: { Icone: Scale, classe: "border-2 border-destructive bg-background", icone: "text-destructive" },
+  // nunca vermelho nem com o ícone de proibição: o edital não vedou, a lei é que não enquadra
+  incompativel_juridicamente: { Icone: Landmark, classe: "border-2 border-dotted border-primary/60 bg-accent", icone: "text-primary" },
 };
 
 export const EstadoBadge = ({ estado }: { estado: EstadoElegibilidade }) => {
@@ -62,6 +64,7 @@ function LinhaNatureza({ l, documentos, curadoria, onConfirmar }: { l: Elegibili
       {l.condicao && <div><dt className="inline font-medium text-foreground">Condição: </dt><dd className="inline text-muted-foreground">{l.condicao}</dd></div>}
       {l.territorio && <div><dt className="inline font-medium text-foreground">Exigência territorial: </dt><dd className="inline text-muted-foreground">{l.territorio === "sem_exigencia" ? "nenhuma" : l.territorio === "BR" ? "sede no Brasil" : l.territorio}</dd></div>}
     </dl>}
+    {EXPLICACAO_ESTADO[l.estado] && <p className="text-sm text-muted-foreground">{EXPLICACAO_ESTADO[l.estado]}</p>}
     {l.estado === "nao_informado" && <p className="text-sm text-muted-foreground">Os documentos foram lidos e não tratam deste ponto. Isso não é uma autorização.</p>}
     {l.estado === "pendente_analise" && <p className="text-sm text-muted-foreground">Os documentos ainda não foram processados. Nada pode ser concluído.</p>}
     {conflito

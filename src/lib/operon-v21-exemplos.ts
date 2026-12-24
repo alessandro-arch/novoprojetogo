@@ -3,6 +3,8 @@
 import type { DocumentoOficial, Elegibilidade, Evidencia, FichaV21, LinhaRodada, PropostaExtracao } from "@/lib/operon-v21";
 
 const CURADORA = "Curadoria (exemplo)";
+// Vedação DECLARADA: o próprio edital escreve "pública ou privada sem fins lucrativos" (contrato 12.4).
+const CAPES_TRECHO = "Para ser Instituição Principal a instituição de ensino ou pesquisa brasileira pública ou privada sem fins lucrativos deve ter como integrantes do projeto programa(s) de pós-graduação em nível de doutorado com nota igual ou superior a 4 (quatro) na Avaliação da CAPES.";
 const doc = (id: string, tipo: string, rotulo: string, versao = 1): DocumentoOficial =>
   ({ id, tipo, rotulo, url: `https://exemplo.invalid/documentos/${id}.pdf`, versao, substituido: false });
 const ev = (id: string, elegibilidade_id: string, documento_id: string, item: string, pagina: string, trecho: string, divergente = false): Evidencia =>
@@ -72,11 +74,11 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
         evidencias: [ev("capes11-e2", "capes11-g2", "capes11-edital", "3.1", "2", "A instituição executora deverá ser ICT pública ou entidade privada sem fins lucrativos.")] }),
       // v2.2: não existe linha "ICT privada com fins lucrativos". A restrição a instituições com fins lucrativos é das IES.
       eleg({ id: "capes11-g4", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "publica", estado: "permitido", forma: "direta",
-        evidencias: [ev("capes11-e4", "capes11-g4", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
+        evidencias: [ev("capes11-e4", "capes11-g4", "capes11-edital", "3.2", "2", CAPES_TRECHO)] }),
       eleg({ id: "capes11-g5", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "privada_sem_fins_lucrativos", estado: "permitido", forma: "direta",
-        evidencias: [ev("capes11-e5", "capes11-g5", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
+        evidencias: [ev("capes11-e5", "capes11-g5", "capes11-edital", "3.2", "2", CAPES_TRECHO)] }),
       eleg({ id: "capes11-g6", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "privada_com_fins_lucrativos", estado: "proibido", forma: "proibida",
-        evidencias: [ev("capes11-e6", "capes11-g6", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
+        evidencias: [ev("capes11-e6", "capes11-g6", "capes11-edital", "3.2", "2", CAPES_TRECHO)] }),
     ],
     propostas: [
       proposta({ id: "capes11-p1", edital_id: "ex-capes-11", campo: "hora_limite_sugerida", valor: "23h59", documento_id: "capes11-ret1", pagina: 1,
@@ -111,6 +113,24 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
     elegibilidade: ([["empresa", "privada_com_fins_lucrativos"], ["ict", "publica"], ["ict", "privada_sem_fins_lucrativos"], ["organizacao_social", "privada_sem_fins_lucrativos"]] as const).map(([tipo, natureza]) => eleg({
       id: `cnpq40-${tipo}-${natureza}`, edital_id: "ex-cnpq-40", tipo_participante: tipo, papel: "executora", natureza, estado: "permitido", forma: "direta", territorio: "sem_exigencia",
       evidencias: [ev(`cnpq40-e-${tipo}-${natureza}`, `cnpq40-${tipo}-${natureza}`, "cnpq40-chamada", "3.2", "3", "Poderão ser executoras empresas privadas, ICT e organizações sem fins lucrativos.")] })),
+  },
+  {
+    // Incompatibilidade JURÍDICA (contrato 3.1.2): a chamada admite ICT e não veda nominalmente a IES com fins lucrativos.
+    ...base, id: "ex-cnpq-27", titulo: "Chamada de apoio a projetos executados por ICT", numero: "27", ano: 2026,
+    fonte: { slug: "cnpq", nome: "CNPq", esfera: "nacional", uf: null }, situacao: "aberto", status_curadoria: "publicado",
+    abrangencia: "nacional", restricao_ies: "outra", url_oficial: "https://exemplo.invalid/cnpq-27-2026",
+    requisitos_ies: "A executora deve ser ICT. IES privada com fins lucrativos não é ICT por lei; o edital não a veda expressamente.",
+    resumo_tldr: "Apoio a projetos de pesquisa executados por ICT pública ou privada sem fins lucrativos.", areas: ["Pesquisa aplicada"],
+    valor_total_reais: null, valor_tipo: "nao_informado", valor_confirmado_em: null,
+    documentos: [doc("cnpq27-chamada", "edital", "Chamada CNPq 27/2026")],
+    rodadas: [rodada({ id: "cnpq27-r1", edital_id: "ex-cnpq-27", ordem: 1, abertura: "2026-12-01T12:00:00Z", prazo_fim: "2027-03-02T02:59:00Z", data_oficial: "2027-03-01", prazo_estado: "desconhecido" })],
+    elegibilidade: ([["ict", "publica", "permitido"], ["ict", "privada_sem_fins_lucrativos", "permitido"], ["ies", "privada_com_fins_lucrativos", "incompativel_juridicamente"]] as const).map(([tipo, natureza, estado]) => eleg({
+      id: `cnpq27-${tipo}-${natureza}`, edital_id: "ex-cnpq-27", tipo_participante: tipo, papel: "executora", natureza, estado, forma: estado === "permitido" ? "direta" : null,
+      evidencias: [ev(`cnpq27-e-${tipo}-${natureza}`, `cnpq27-${tipo}-${natureza}`, "cnpq27-chamada", "3.1", "2", "A instituição executora deverá ser Instituição Científica, Tecnológica e de Inovação (ICT).")] })),
+    propostas: [
+      proposta({ id: "cnpq27-p1", edital_id: "ex-cnpq-27", campo: "restricao_ies_sugerida", valor: "incompativel_juridicamente", documento_id: "cnpq27-chamada", pagina: 2,
+        trecho_origem: "Item 3.1: a instituição executora deverá ser ICT. Não há vedação nominal a instituições com fins lucrativos." }),
+    ],
   },
   {
     ...base, id: "ex-finep-755", titulo: "Subvenção econômica para inovação em empresas", numero: "FINEP-755727", ano: 2026,
