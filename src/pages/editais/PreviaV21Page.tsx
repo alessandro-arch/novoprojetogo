@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CuradoriaPrevia from "@/components/operon/v21/CuradoriaPrevia";
 import CatalogoPrevia from "@/components/operon/v21/CatalogoPrevia";
+import PropostasElegibilidade from "@/components/operon/v21/PropostasElegibilidade";
 
 export default function PreviaV21Page() {
   const [params, setParams] = useSearchParams();
-  const aba = params.get("aba") === "catalogo" ? "catalogo" : "curadoria";
+  const pedida = params.get("aba");
+  const aba = pedida === "catalogo" || pedida === "propostas" ? pedida : "curadoria";
   return <div className="min-h-screen bg-background">
     <header className="border-b border-border bg-card">
       <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-4">
@@ -21,12 +23,15 @@ export default function PreviaV21Page() {
     <main className="container mx-auto space-y-6 px-4 py-6">
       <div role="note" className="flex gap-3 rounded-xl border border-info/40 bg-info-light p-4 text-sm text-foreground">
         <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-info" aria-hidden="true" />
-        <p><span className="font-semibold">Prévia para avaliação, com dados de exemplo.</span> Estas telas não leem nem gravam nada no banco. As tabelas novas ainda não existem em produção: dependem da migração, que só é executada com a sua aprovação. A curadoria e o portal atuais continuam como estão.</p>
+        {aba === "propostas"
+          ? <p><span className="font-semibold">Propostas reais do Hermes, somente leitura.</span> Esta aba consulta as classificações de elegibilidade que aguardam revisão. As suas decisões ficam só nesta sessão: nada é gravado, nenhuma ficha muda e nada é publicado, porque a matriz definitiva depende da migração, que só é executada com a sua aprovação.</p>
+          : <p><span className="font-semibold">Prévia para avaliação, com dados de exemplo.</span> Estas duas abas não leem nem gravam nada no banco. As tabelas novas ainda não existem em produção: dependem da migração, que só é executada com a sua aprovação. A curadoria e o portal atuais continuam como estão.</p>}
       </div>
       <Tabs value={aba} onValueChange={v => setParams({ aba: v })}>
-        <TabsList><TabsTrigger value="curadoria">Curadoria</TabsTrigger><TabsTrigger value="catalogo">Catálogo do usuário</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap justify-start"><TabsTrigger value="curadoria">Curadoria</TabsTrigger><TabsTrigger value="catalogo">Catálogo do usuário</TabsTrigger><TabsTrigger value="propostas">Propostas do Hermes</TabsTrigger></TabsList>
         <TabsContent value="curadoria" className="mt-4"><CuradoriaPrevia /></TabsContent>
         <TabsContent value="catalogo" className="mt-4"><CatalogoPrevia /></TabsContent>
+        <TabsContent value="propostas" className="mt-4"><PropostasElegibilidade /></TabsContent>
       </Tabs>
     </main>
   </div>;

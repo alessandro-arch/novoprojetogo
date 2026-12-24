@@ -231,3 +231,23 @@ inspirados nos cenários do contrato. Não lê nem grava no banco.
 Mudança pequena fora da prévia: o portal atual passa a reconhecer `restricao_ies = pendente_conflito`
 e mostra "regra para IES em esclarecimento", em vez de não mostrar nada. Só tem efeito quando o
 valor existir no banco.
+
+## Integração das propostas da Finep (24/12/2026)
+
+A prévia ganhou a aba "Propostas do Hermes" (`/editais/curadoria/previa-v22?aba=propostas`). Ela lê, somente para consulta, os registros individuais de `oe_extracao` com `campo = 'elegibilidade_participante'` e `status = 'pendente'`. O resumo `elegibilidade_participantes_sugerida` não é usado.
+
+Conferido nos dados reais: 22 classificações em 7 editais da Finep, sendo 14 permitidas, 2 condicionadas e 6 pendentes (5 cooperativas e 1 empresa em parceria opcional). Nenhuma nasce aprovada.
+
+Regras aplicadas:
+- Aprovar, corrigir ou rejeitar é decisão humana, uma proposta por vez. A decisão fica só na sessão: nada é gravado até a fase A existir, porque `oe_elegibilidade` ainda não existe em produção.
+- Não entra na matriz definitiva a classificação sem papel confirmado, sem natureza jurídica, sem evidência, em análise pendente ou com ICT privada com fins lucrativos.
+- Cooperativa aparece como "Outra: Cooperativa". Parceria obrigatória e opcional têm selos distintos; quando o documento não diz, a tela informa isso.
+- A exigência "só executora ou coexecutora" da ICT pública federal aparece como específica dessa esfera, sem se estender às demais.
+- Contrapartida: exigência, critérios de cálculo e percentual aparecem separados. Percentual não informado fica como pendente; ausência de menção fica como informação desconhecida, nunca como "não há exigência".
+
+Limites conhecidos:
+- As propostas não trazem o campo de território nem a página do documento; a tela mostra "não informada na proposta".
+- `documento_id` vem vazio: o documento e as retificações são os endereços gravados dentro do JSON da proposta.
+- O documento de encerramento da Finep não foi recebido; a conferência foi feita contra os registros do banco.
+
+Testes: `src/test/operon-propostas-elegibilidade.test.tsx`, 13 testes sobre uma cópia dos 22 registros reais.
