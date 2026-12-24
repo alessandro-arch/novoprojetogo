@@ -19,6 +19,13 @@
 --   [REV3-R5] O vocabulário restaurado era fixo e perdia somente_publicas. Agora é o
 --             vocabulário atual menos pendente_conflito.
 --   [REV3-R6] Desfaz também as fases B e C (trigger de publicação, políticas e trigger do coletor).
+--   [FA-R7]   Desfaz a decisão atômica da fase A definitiva (função oe_eleg_decidir e tabela
+--             oe_elegibilidade_decisao, copiada antes para o backup). As propostas de oe_extracao
+--             NÃO são tocadas: as que a curadoria já decidiu continuam aprovado, editado ou
+--             descartado, porque são decisões humanas no mecanismo que já existia. Devolvê-las a
+--             pendente é decisão humana, com a consulta indicada no RELATORIO_FASE_A.md.
+--   Serve também para reverter só a fase A: os passos das fases B e C não fazem nada se elas
+--   não foram aplicadas.
 -- ============================================================================
 
 begin;
@@ -51,7 +58,7 @@ declare
   v_sufixo text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS');
   t text; n bigint;
 begin
-  foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico'] loop
+  foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico','oe_elegibilidade_decisao'] loop
     if to_regclass('public.' || t) is not null then
       execute format('create table oe_backup_v2_2.%I as select * from public.%I', t || '_' || v_sufixo, t);
       execute format('select count(*) from oe_backup_v2_2.%I', t || '_' || v_sufixo) into n;
@@ -110,6 +117,9 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 4. FASE A · triggers, funções e tabelas novas (as filhas saem antes das mães)
 -- ---------------------------------------------------------------------------
+drop function if exists public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text);
+drop table if exists public.oe_elegibilidade_decisao;
+drop function if exists public.oe_eleg_decisao_carimba();
 drop table if exists public.oe_elegibilidade_historico;
 drop table if exists public.oe_elegibilidade_evidencia;
 drop table if exists public.oe_elegibilidade;
@@ -204,6 +214,7 @@ select 'funcoes e triggers da v2.1', count(*)::text from pg_proc
  where pronamespace='public'::regnamespace
    and proname in ('oe_eleg_protege_curadoria','oe_eleg_confere','oe_eleg_valida_evidencias',
                    'oe_eleg_valida_estado','oe_eleg_evid_mesmo_edital','oe_eleg_registra_historico',
+                   'oe_eleg_decidir','oe_eleg_decisao_carimba',
                    'oe_rodada_valida_etapa','oe_pendencias_publicacao','oe_edital_bloqueia_publicacao',
                    'oe_edital_protege_valor_confirmado')
 union all

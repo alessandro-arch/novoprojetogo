@@ -1,5 +1,11 @@
 -- ============================================================================
 -- Operon Fomento · migração para o Contrato de Dados v2.2   (24/12/2026)
+-- VERSÃO DEFINITIVA DA FASE A, para aprovação final. Em relação à versão anterior:
+--   [FA-01] decisão humana atômica: função oe_eleg_decidir + tabela oe_elegibilidade_decisao
+--   [FA-02] "análise pendente" não pode ser confirmada (antes só a tela impedia)
+--   [FA-03] verificação prévia das colunas de oe_extracao usadas pela decisão
+-- A fase A NÃO cria trigger em oe_extracao, oe_edital, oe_documento ou oe_evento, NÃO ativa o
+-- bloqueio de publicação (fase B) e NÃO cria o papel do coletor (fase C).
 -- Substitui a revisão 3 da v2.1. Acrescenta a correção jurídica [V2.2-01..04]:
 -- Lei nº 10.973/2004, art. 2º, V: ICT é entidade pública ou privada SEM fins lucrativos.
 -- FASE A · ESQUEMA.  ADITIVA · TRANSACIONAL · IDEMPOTENTE · REVERSÍVEL
@@ -35,6 +41,15 @@ begin
     end if;
   end loop;
   raise notice 'as 12 tabelas oe_* existem';
+
+  -- [FA-03] a decisão atômica lê e marca a proposta em oe_extracao: confere as colunas
+  foreach v in array array['campo','valor','status','revisado_por','revisado_em','documento_id',
+                           'pagina','trecho_origem','url_origem','edital_id'] loop
+    if not exists (select 1 from information_schema.columns
+                    where table_schema='public' and table_name='oe_extracao' and column_name=v) then
+      raise exception 'Coluna oe_extracao.% nao existe: schema diferente do esperado. Migracao abortada.', v;
+    end if;
+  end loop;
 
   -- [REV3-02] as políticas novas dependem destas funções, que já existem em produção
   if to_regprocedure('public.oe_is_curador()') is null then
@@ -269,6 +284,12 @@ begin
       using errcode = '23514';
   end if;
 
+  -- [FA-02] "análise pendente" é ausência de classificação: não há o que confirmar
+  if new.status = 'confirmado' and new.estado = 'pendente_analise' then
+    raise exception 'Analise pendente nao e uma classificacao e nao pode ser confirmada. Defina o estado conforme o documento ou rejeite a proposta.'
+      using errcode = '23514';
+  end if;
+
   if tg_op = 'UPDATE' then
     if (new.edital_id, new.tipo_participante, new.papel, new.natureza)
        is distinct from (old.edital_id, old.tipo_participante, old.papel, old.natureza) then
@@ -432,6 +453,253 @@ create trigger oe_eleg_historico_trg
   after insert or update on public.oe_elegibilidade
   for each row execute function public.oe_eleg_registra_historico();
 
+-- 4.5 [FA-01] DECISÃO HUMANA ATÔMICA sobre uma proposta do coletor (versão definitiva da fase A)
+--   O portal fala com o banco por chamadas independentes: gravar a classificação, depois as
+--   evidências e depois marcar a proposta como revisada seriam três gravações separadas, e uma
+--   falha no meio deixaria a matriz pela metade. A função abaixo faz tudo em UMA transação:
+--     proposta de oe_extracao (pendente)  ->  classificação confirmada + N evidências
+--                                         ->  proposta marcada aprovado / editado / descartado
+--                                         ->  registro da decisão (quem, quando, motivo, retrato)
+--   Ou grava tudo, ou não grava nada. A proposta original (valor) nunca é reescrita.
+--   SECURITY INVOKER de propósito: RLS, privilégios e os triggers acima continuam valendo.
+--   Nenhum nome do contrato muda; tabela e função são objetos novos e aditivos.
+create table if not exists public.oe_elegibilidade_decisao (
+  id               uuid primary key default gen_random_uuid(),
+  -- sem FK: é um retrato. Não pode impedir a coleta nem sumir por cascata com a proposta.
+  extracao_id      uuid not null,
+  edital_id        uuid not null references public.oe_edital(id) on delete restrict,
+  elegibilidade_id uuid references public.oe_elegibilidade(id) on delete restrict,
+  decisao          text not null check (decisao in ('aprovar','corrigir','rejeitar')),
+  motivo           text,
+  proposta         jsonb not null,   -- a linha de oe_extracao como estava ao ser decidida
+  classificacao    jsonb,            -- o que a curadoria confirmou (nulo na rejeição)
+  evidencias       jsonb,            -- as evidências juntadas nesta decisão
+  decidido_por     uuid not null,    -- carimbado pelo banco (auth.uid()), nunca informado
+  decidido_em      timestamptz not null default now(),
+  constraint oe_eleg_decisao_uma_por_proposta unique (extracao_id),
+  constraint oe_eleg_decisao_alvo_ok check ((decisao = 'rejeitar') = (elegibilidade_id is null)),
+  constraint oe_eleg_decisao_motivo_ok check (
+    decisao = 'aprovar' or char_length(btrim(coalesce(motivo,''))) >= 10)
+);
+create index if not exists oe_eleg_decisao_edital_idx on public.oe_elegibilidade_decisao (edital_id);
+create index if not exists oe_eleg_decisao_eleg_idx   on public.oe_elegibilidade_decisao (elegibilidade_id);
+comment on table public.oe_elegibilidade_decisao is
+  'Decisao humana sobre cada proposta de elegibilidade do coletor (aprovar, corrigir, rejeitar). '
+  'So insercao, feita por oe_eleg_decidir na mesma transacao da classificacao e das evidencias. '
+  'decidido_por e decidido_em sao carimbados pelo banco. Guarda o retrato da proposta original.';
+
+create or replace function public.oe_eleg_decisao_carimba() returns trigger
+language plpgsql set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_st text; v_rev uuid; v_campo text;
+begin
+  if v_uid is null or not coalesce(public.oe_is_curador(), false) then
+    raise exception 'Somente a curadoria humana autenticada registra uma decisao.' using errcode = '42501';
+  end if;
+  -- o registro só existe junto com a decisão de verdade: a proposta já tem de estar revisada,
+  -- por este mesmo usuário, com o status correspondente (é o que oe_eleg_decidir acabou de fazer)
+  select status, revisado_por, campo into v_st, v_rev, v_campo
+    from public.oe_extracao where id = new.extracao_id;
+  if v_campo is distinct from 'elegibilidade_participante' or v_rev is distinct from v_uid
+     or v_st is distinct from (case new.decisao when 'aprovar' then 'aprovado'
+                                                when 'corrigir' then 'editado' else 'descartado' end) then
+    raise exception 'O registro de decisao so e gravado junto com a propria decisao (use oe_eleg_decidir).'
+      using errcode = '23514';
+  end if;
+  new.decidido_por := v_uid;
+  new.decidido_em  := now();
+  return new;
+end $$;
+
+drop trigger if exists oe_eleg_decisao_carimba_trg on public.oe_elegibilidade_decisao;
+create trigger oe_eleg_decisao_carimba_trg
+  before insert on public.oe_elegibilidade_decisao
+  for each row execute function public.oe_eleg_decisao_carimba();
+
+-- _classificacao (só em "corrigir"): {tipo_participante, papel, natureza, estado, forma, condicao,
+--     territorio, identificacao, papel_conferido}
+-- _evidencias: [{documento_id, versao, item, pagina, url, trecho, divergente}, ...]
+--     aprovar : a evidência da própria proposta entra sempre; as informadas são acrescentadas
+--     corrigir: valem as informadas; se nenhuma for informada, vale a da proposta
+create or replace function public.oe_eleg_decidir(
+  _extracao_id uuid, _decisao text, _classificacao jsonb default null,
+  _evidencias jsonb default null, _motivo text default null)
+returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_uid    uuid := auth.uid();
+  p        public.oe_extracao%rowtype;
+  v_prop   jsonb;
+  c        jsonb;
+  v_evs    jsonb := '[]'::jsonb;
+  ev       jsonb;
+  v_id     uuid;
+  v_st     text;
+  v_doc    uuid;
+  v_trecho text;
+  v_n      int := 0;
+  v_tipo text; v_papel text; v_nat text; v_estado text; v_forma text; v_cond text; v_terr text; v_ident text;
+  v_motivo text := nullif(btrim(coalesce(_motivo,'')), '');
+  v_novo   text;
+begin
+  if v_uid is null or not coalesce(public.oe_is_curador(), false) then
+    raise exception 'Somente a curadoria humana autenticada decide uma proposta.' using errcode = '42501';
+  end if;
+  if _decisao is null or _decisao not in ('aprovar','corrigir','rejeitar') then
+    raise exception 'Decisao invalida: use aprovar, corrigir ou rejeitar.' using errcode = '22023';
+  end if;
+
+  select * into p from public.oe_extracao where id = _extracao_id for update;
+  if not found then
+    raise exception 'Proposta nao encontrada.' using errcode = 'P0002';
+  end if;
+  if p.campo <> 'elegibilidade_participante' or p.edital_id is null then
+    raise exception 'Esta funcao decide apenas propostas de elegibilidade_participante vinculadas a um edital.'
+      using errcode = '22023';
+  end if;
+  if p.status <> 'pendente' then
+    raise exception 'Proposta ja revisada (status %): uma proposta e decidida uma unica vez.', p.status
+      using errcode = '55000';
+  end if;
+  if _decisao in ('corrigir','rejeitar') and char_length(coalesce(v_motivo,'')) < 10 then
+    raise exception 'Informe o motivo da decisao (ao menos 10 caracteres).' using errcode = '22023';
+  end if;
+
+  begin v_prop := p.valor::jsonb; exception when others then v_prop := null; end;
+  if jsonb_typeof(v_prop) is distinct from 'object' then v_prop := null; end if;
+
+  -- ------------------------------------------------------------------ rejeitar
+  if _decisao = 'rejeitar' then
+    update public.oe_extracao set status = 'descartado', revisado_por = v_uid, revisado_em = now()
+     where id = p.id;
+    insert into public.oe_elegibilidade_decisao (extracao_id, edital_id, decisao, motivo, proposta)
+    values (p.id, p.edital_id, 'rejeitar', v_motivo, to_jsonb(p));
+    return jsonb_build_object('decisao','rejeitar','status_proposta','descartado',
+                              'elegibilidade_id',null,'evidencias',0);
+  end if;
+
+  -- ------------------------------------------------------- aprovar ou corrigir
+  if _decisao = 'aprovar' then
+    if v_prop is null then
+      raise exception 'Proposta ilegivel: nao pode ser aprovada como veio. Use corrigir ou rejeitar.'
+        using errcode = '22023';
+    end if;
+    if _classificacao is not null then
+      raise exception 'Aprovar grava a proposta como veio. Para mudar qualquer campo, use corrigir.'
+        using errcode = '22023';
+    end if;
+    if coalesce(v_prop->>'pendencia','') ~* 'papel' then
+      raise exception 'Papel nao confirmado no documento: classificacao sem papel confirmado nao entra na matriz definitiva. Use corrigir, declarando a conferencia, ou rejeite.'
+        using errcode = '23514';
+    end if;
+    c := v_prop;
+  else
+    if jsonb_typeof(_classificacao) is distinct from 'object' then
+      raise exception 'Corrigir exige a classificacao informada pela curadoria.' using errcode = '22023';
+    end if;
+    c := _classificacao;
+    if coalesce(v_prop->>'pendencia','') ~* 'papel' and c->>'papel_conferido' is distinct from 'true' then
+      raise exception 'Papel nao confirmado no documento: declare a conferencia do papel (papel_conferido) para corrigir esta proposta.'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  v_tipo   := nullif(btrim(coalesce(c->>'tipo_participante','')), '');
+  v_papel  := nullif(btrim(coalesce(c->>'papel','')), '');
+  v_nat    := nullif(btrim(coalesce(c->>'natureza','')), '');
+  v_estado := nullif(btrim(coalesce(c->>'estado','')), '');
+  v_forma  := nullif(btrim(coalesce(c->>'forma','')), '');
+  v_cond   := nullif(btrim(coalesce(c->>'condicao','')), '');
+  v_terr   := nullif(btrim(coalesce(c->>'territorio','')), '');
+  v_ident  := coalesce(nullif(btrim(coalesce(c->>'identificacao','')), ''),
+                       nullif(btrim(coalesce(c->>'observacao','')), ''));
+
+  if v_tipo is null or v_papel is null or v_nat is null or v_estado is null then
+    raise exception 'Classificacao incompleta: tipo, papel, natureza e estado sao obrigatorios.'
+      using errcode = '22023';
+  end if;
+  if v_tipo not in ('pesquisador','ict') and v_nat = 'nao_informado'
+     and v_estado in ('permitido','condicionado','proibido','incompativel_juridicamente') then
+    raise exception 'Natureza juridica nao confirmada: informe a natureza que o documento declara.'
+      using errcode = '23514';
+  end if;
+  if v_tipo = 'outra' and v_ident is null then
+    raise exception 'Tipo "outra" exige a identificacao explicita de quem e o participante.'
+      using errcode = '23514';
+  end if;
+
+  -- evidência da própria proposta
+  if _decisao = 'aprovar' or jsonb_typeof(_evidencias) is distinct from 'array'
+     or jsonb_array_length(_evidencias) = 0 then
+    v_doc := p.documento_id;
+    if v_doc is null and v_prop is not null then
+      begin
+        select d.id into v_doc from public.oe_documento d
+         where d.id = nullif(v_prop->>'documento_id','')::uuid and d.edital_id = p.edital_id;
+      exception when others then v_doc := null;
+      end;
+    end if;
+    v_trecho := coalesce(nullif(btrim(coalesce(v_prop->>'evidencia','')), ''), nullif(btrim(coalesce(p.trecho_origem,'')), ''));
+    if v_trecho is not null then
+      v_evs := jsonb_build_array(jsonb_build_object(
+        'documento_id', v_doc, 'versao', v_prop #>> '{documento,versao}', 'item', v_prop->>'item',
+        'pagina', coalesce(p.pagina::text, v_prop->>'pagina'),
+        'url', coalesce(v_prop #>> '{documento,url}', p.url_origem),
+        'trecho', v_trecho, 'divergente', false));
+    end if;
+  end if;
+  if jsonb_typeof(_evidencias) = 'array' then v_evs := v_evs || _evidencias; end if;
+
+  select id, status into v_id, v_st from public.oe_elegibilidade
+   where edital_id = p.edital_id and tipo_participante = v_tipo and papel = v_papel and natureza = v_nat
+   for update;
+  if found then
+    if v_st = 'confirmado' then
+      raise exception 'Ja existe classificacao confirmada para este edital, tipo, papel e natureza. Revise-a em vez de confirmar outra.'
+        using errcode = '23505';
+    end if;
+    update public.oe_elegibilidade
+       set forma = v_forma, estado = v_estado, condicao = v_cond, territorio = v_terr, status = 'confirmado'
+     where id = v_id;
+  else
+    insert into public.oe_elegibilidade
+      (edital_id, tipo_participante, papel, natureza, forma, estado, condicao, territorio, status)
+    values (p.edital_id, v_tipo, v_papel, v_nat, v_forma, v_estado, v_cond, v_terr, 'confirmado')
+    returning id into v_id;
+  end if;
+
+  for ev in select * from jsonb_array_elements(v_evs) loop
+    insert into public.oe_elegibilidade_evidencia
+      (elegibilidade_id, documento_id, versao, item, pagina, url, trecho, divergente)
+    values (v_id, nullif(ev->>'documento_id','')::uuid, nullif(ev->>'versao',''), nullif(ev->>'item',''),
+            nullif(ev->>'pagina',''), nullif(ev->>'url',''), ev->>'trecho',
+            coalesce((ev->>'divergente')::boolean, false));
+    v_n := v_n + 1;
+  end loop;
+
+  -- valida agora (e de novo no COMMIT, pelos triggers DEFERRED): sem evidência, nada fica gravado
+  perform public.oe_eleg_confere(v_id);
+
+  v_novo := case _decisao when 'aprovar' then 'aprovado' else 'editado' end;
+  update public.oe_extracao set status = v_novo, revisado_por = v_uid, revisado_em = now()
+   where id = p.id;
+
+  insert into public.oe_elegibilidade_decisao
+    (extracao_id, edital_id, elegibilidade_id, decisao, motivo, proposta, classificacao, evidencias)
+  values (p.id, p.edital_id, v_id, _decisao, v_motivo, to_jsonb(p),
+          jsonb_build_object('tipo_participante', v_tipo, 'papel', v_papel, 'natureza', v_nat,
+                             'estado', v_estado, 'forma', v_forma, 'condicao', v_cond,
+                             'territorio', v_terr, 'identificacao', v_ident,
+                             'papel_conferido', c->>'papel_conferido'),
+          v_evs);
+
+  return jsonb_build_object('decisao', _decisao, 'status_proposta', v_novo,
+                            'elegibilidade_id', v_id, 'evidencias', v_n);
+end $$;
+
+comment on function public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text) is
+  'Decisao da curadoria humana sobre UMA proposta de elegibilidade do coletor, em uma unica '
+  'transacao: classificacao confirmada + evidencias + revisao da proposta + registro da decisao.';
+
 -- ============================================================================
 -- 5. Prazo estruturado em oe_rodada
 --    ATENÇÃO DE COMPATIBILIDADE [REV3-14]: as telas e a API atuais tratam TODA linha de
@@ -527,21 +795,30 @@ create trigger oe_rodada_valida_etapa_trg
 --    nova (inclusive TRUNCATE, que RLS não cobre). Por isso: revoga tudo e concede o mínimo.
 -- ============================================================================
 revoke all on public.oe_elegibilidade, public.oe_elegibilidade_evidencia,
-              public.oe_elegibilidade_historico from public, anon, authenticated, service_role;
+              public.oe_elegibilidade_historico, public.oe_elegibilidade_decisao
+       from public, anon, authenticated, service_role;
 
 grant select, insert, update on public.oe_elegibilidade           to authenticated;
 grant select, insert         on public.oe_elegibilidade_evidencia to authenticated;
 grant select                 on public.oe_elegibilidade_historico to authenticated;
+grant select, insert         on public.oe_elegibilidade_decisao   to authenticated;   -- [FA-01]
 
 -- service_role (credencial atual do Hermes) ignora RLS, mas não ignora privilégios:
 -- sem DELETE e sem TRUNCATE, "evidência não se apaga" vale também para o agente.
 grant select, insert, update on public.oe_elegibilidade           to service_role;
 grant select, insert         on public.oe_elegibilidade_evidencia to service_role;
 grant select                 on public.oe_elegibilidade_historico to service_role;
+grant select                 on public.oe_elegibilidade_decisao   to service_role;    -- só leitura
+
+-- [FA-01] só usuário autenticado chama a decisão (e, dentro dela, só curador passa).
+-- Visitante e a chave do coletor não têm sequer permissão de execução.
+revoke all on function public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text) from public, anon, service_role;
+grant execute on function public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text) to authenticated;
 
 alter table public.oe_elegibilidade           enable row level security;
 alter table public.oe_elegibilidade_evidencia enable row level security;
 alter table public.oe_elegibilidade_historico enable row level security;
+alter table public.oe_elegibilidade_decisao   enable row level security;
 
 drop policy if exists oe_eleg_leitura on public.oe_elegibilidade;
 create policy oe_eleg_leitura on public.oe_elegibilidade
@@ -574,7 +851,15 @@ drop policy if exists oe_eleg_hist_leitura on public.oe_elegibilidade_historico;
 create policy oe_eleg_hist_leitura on public.oe_elegibilidade_historico
   for select to authenticated using (public.oe_is_curador());
 
--- sem política de UPDATE em evidência, de DELETE em nenhuma e de escrita no histórico.
+-- [FA-01] registro de decisão: só a curadoria lê e insere; ninguém altera nem apaga
+drop policy if exists oe_eleg_decisao_leitura on public.oe_elegibilidade_decisao;
+create policy oe_eleg_decisao_leitura on public.oe_elegibilidade_decisao
+  for select to authenticated using (public.oe_is_curador());
+drop policy if exists oe_eleg_decisao_curadoria on public.oe_elegibilidade_decisao;
+create policy oe_eleg_decisao_curadoria on public.oe_elegibilidade_decisao
+  for insert to authenticated with check (public.oe_is_curador());
+
+-- sem política de UPDATE em evidência e em decisão, de DELETE em nenhuma e de escrita no histórico.
 
 commit;
 
@@ -606,6 +891,13 @@ select 'privilegio', c.relname || ' · ' || r.rolname,
   from pg_class c cross join pg_roles r
  where c.relnamespace='public'::regnamespace and c.relname like 'oe_elegibilidade%' and c.relkind='r'
    and r.rolname in ('anon','authenticated','service_role')
+union all
+select 'funcao', p.proname, case when has_function_privilege('anon', p.oid, 'execute') then 'anon EXECUTA (revisar)' else 'anon nao executa' end
+  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname = 'oe_eleg_decidir'
+union all
+select 'nao ativado', 'fase B (bloqueio de publicacao)', (to_regprocedure('public.oe_edital_bloqueia_publicacao()') is null)::text
+union all
+select 'nao ativado', 'fase C (papel operon_coletor)', (not exists (select 1 from pg_roles where rolname='operon_coletor'))::text
 union all
 select 'vocabulario', 'restricao_ies', pg_get_constraintdef(oid)
   from pg_constraint

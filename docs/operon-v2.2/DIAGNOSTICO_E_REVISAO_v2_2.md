@@ -1,5 +1,9 @@
 # Operon Editais · Contrato v2.2 · Diagnóstico e revisão conjunta do SQL
 
+> **Versão definitiva da fase A (24/12/2026):** ver `RELATORIO_FASE_A.md`. Acrescenta a decisão
+> atômica (`oe_eleg_decidir`, `oe_elegibilidade_decisao`), a conferência de preservação e os testes
+> da fase A sozinha sobre a cópia das propostas reais.
+
 ## 0. Correção jurídica da v2.2 (24/12/2026)
 
 Este pacote substitui o da v2.1 (revisão 3). Os arquivos foram renomeados para `v2_2`; o conteúdo

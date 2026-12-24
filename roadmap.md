@@ -52,3 +52,7 @@
 
 - [x] Operon prévia: sete contrapartidas vigentes, sete superadas no histórico, revisão independente e documentos enriquecidos; 346 testes passaram e celular conferido com cópia real isolada, sem gravação ou publicação.
 - [ ] Operon contrapartidas: validação visual pela conta real de curador. Bloqueio: Supabase externo não disponibiliza sessão autenticada para teste automatizado; aguarda Alessandro na prévia.
+
+- [x] Operon fase A definitiva: SQL com decisão atômica, reversão, conferência de preservação e relatório; 61 testes da fase A sozinha e 111 do pacote completo passaram em banco isolado. Nada executado em produção.
+- [ ] Operon fase A: execução em produção. Bloqueio: só Alessandro executa, após aprovar o relatório.
+- [ ] Operon: ligar a aba Propostas do Hermes à função de decisão. Bloqueio: a função só existe depois da fase A em produção.
