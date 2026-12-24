@@ -3,13 +3,28 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.25.76";
 import { BodySchema, DEFAULT_MODEL, FALLBACK_MODEL, MAX_PDF_BYTES, ExtractionError, callOpenRouter,
   requireCurator, collectPDFText, generateWithFallback, eligibleProposals, publicIP, trustedPDFUrl, type Proposals } from "./core.ts";
+import { FINEP_ORIGIN, finepChamadaId, resolverPDFFinep, type FinepRequest } from "./finep.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+async function assertPublicHost(hostname: string) {
+  const addresses = (await Promise.all(["A", "AAAA"].map(type => Deno.resolveDns(hostname, type as "A" | "AAAA").catch(() => [])))).flat();
+  if (!addresses.length || addresses.some(ip => !publicIP(ip))) throw new ExtractionError(400, "Endereço do PDF indisponível ou não permitido.");
+}
+// Fixed official origin, no redirects: the paths come from the call id only.
+const finepRequest: FinepRequest = async (path, init = {}) => {
+  const target = new URL(path, FINEP_ORIGIN);
+  if (target.origin !== FINEP_ORIGIN) throw new ExtractionError(400, "Endereço da FINEP não permitido.");
+  await assertPublicHost(target.hostname);
+  let response: Response;
+  try { response = await fetch(target, { ...init, redirect: "manual", signal: AbortSignal.timeout(20_000) }); }
+  catch { throw new ExtractionError(422, "O site da FINEP não respondeu. Tente novamente mais tarde."); }
+  if (!response.ok) { await response.body?.cancel(); throw new ExtractionError(422, "Não foi possível consultar a lista de documentos no site da FINEP. Tente novamente mais tarde."); }
+  return response;
+};
 async function downloadPDF(input: string): Promise<Uint8Array> {
   let url = trustedPDFUrl(input);
   for (let redirects = 0; redirects <= 4; redirects++) {
-    const addresses = (await Promise.all(["A", "AAAA"].map(type => Deno.resolveDns(url.hostname, type as "A" | "AAAA").catch(() => [])))).flat();
-    if (!addresses.length || addresses.some(ip => !publicIP(ip))) throw new ExtractionError(400, "Endereço do PDF indisponível ou não permitido.");
+    await assertPublicHost(url.hostname);
     const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(25_000), headers: { Accept: "application/pdf" } });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
@@ -70,8 +85,10 @@ Deno.serve(async req => {
     ]);
     if (edital.error || document.error || rounds.error) throw new ExtractionError(500, "Não foi possível consultar o edital.");
     if (!edital.data) throw new ExtractionError(404, "Edital não encontrado.");
-    const pdfUrl = document.data?.url || edital.data.url_oficial;
+    let pdfUrl = document.data?.url || edital.data.url_oficial;
     if (!pdfUrl) throw new ExtractionError(422, "Edital sem documento principal ou link oficial.");
+    const chamadaFinep = finepChamadaId(pdfUrl);
+    if (chamadaFinep) pdfUrl = await resolverPDFFinep(chamadaFinep, finepRequest);
     if (etapa === "extrair_pdf") {
       const { extractPDFBatch } = await import("./pdf.ts");
       return json(await extractPDFBatch(await downloadPDF(pdfUrl), pagina));
