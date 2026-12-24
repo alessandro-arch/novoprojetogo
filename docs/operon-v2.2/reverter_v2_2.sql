@@ -24,12 +24,18 @@
 --             NÃO são tocadas: as que a curadoria já decidiu continuam aprovado, editado ou
 --             descartado, porque são decisões humanas no mecanismo que já existia. Devolvê-las a
 --             pendente é decisão humana, com a consulta indicada no RELATORIO_FASE_A.md.
+--   [RF-R8]   Revisão final: desfaz também os triggers de oe_extracao, as duas funções de decisão
+--             (elegibilidade e contrapartida), o registro oe_proposta_decisao (copiado antes para
+--             o backup) e as colunas novas da matriz. Trava as escritas enquanto roda.
+--             Contrapartida CORRIGIDA: o valor corrigido continua em oe_extracao (status editado);
+--             o texto original está no backup do registro de decisões (coluna proposta).
 --   Serve também para reverter só a fase A: os passos das fases B e C não fazem nada se elas
 --   não foram aplicadas.
 -- ============================================================================
 
 begin;
 set local lock_timeout = '5s';
+lock table public.oe_extracao, public.oe_edital, public.oe_rodada in share row exclusive mode;
 
 -- ---------------------------------------------------------------------------
 -- 0. Travas: situações em que reverter estragaria dado
@@ -51,14 +57,14 @@ end $$;
 -- 1. Backup do dado novo, fora do alcance da API, um conjunto por reversão
 -- ---------------------------------------------------------------------------
 create schema if not exists oe_backup_v2_2;
-revoke all on schema oe_backup_v2_2 from public, anon, authenticated;
+revoke all on schema oe_backup_v2_2 from public, anon, authenticated, service_role;
 
 do $$
 declare
   v_sufixo text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS');
   t text; n bigint;
 begin
-  foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico','oe_elegibilidade_decisao'] loop
+  foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico','oe_proposta_decisao','oe_elegibilidade_decisao'] loop
     if to_regclass('public.' || t) is not null then
       execute format('create table oe_backup_v2_2.%I as select * from public.%I', t || '_' || v_sufixo, t);
       execute format('select count(*) from oe_backup_v2_2.%I', t || '_' || v_sufixo) into n;
@@ -80,7 +86,7 @@ begin
     raise notice 'backup: oe_backup_v2_2.% (% linha(s))', 'oe_rodada_colunas_' || v_sufixo, n;
   end if;
 end $$;
-revoke all on all tables in schema oe_backup_v2_2 from public, anon, authenticated;
+revoke all on all tables in schema oe_backup_v2_2 from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 2. FASE B · bloqueio de publicação
@@ -117,8 +123,18 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 4. FASE A · triggers, funções e tabelas novas (as filhas saem antes das mães)
 -- ---------------------------------------------------------------------------
+drop trigger if exists oe_extracao_confere_decisao_trg on public.oe_extracao;
+drop trigger if exists oe_extracao_protege_decisao_ins on public.oe_extracao;
+drop trigger if exists oe_extracao_protege_decisao_upd on public.oe_extracao;
+drop trigger if exists oe_extracao_protege_decisao_del on public.oe_extracao;
+drop function if exists public.oe_extracao_confere_decisao();
+drop function if exists public.oe_extracao_protege_decisao();
+drop function if exists public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text, int);
 drop function if exists public.oe_eleg_decidir(uuid, text, jsonb, jsonb, text);
+drop function if exists public.oe_contrapartida_decidir(uuid, text, jsonb, text, boolean);
+drop table if exists public.oe_proposta_decisao;
 drop table if exists public.oe_elegibilidade_decisao;
+drop function if exists public.oe_proposta_decisao_protege();
 drop function if exists public.oe_eleg_decisao_carimba();
 drop table if exists public.oe_elegibilidade_historico;
 drop table if exists public.oe_elegibilidade_evidencia;
@@ -128,6 +144,8 @@ drop function if exists public.oe_eleg_valida_estado();
 drop function if exists public.oe_eleg_valida_evidencias();
 drop function if exists public.oe_eleg_confere(uuid);
 drop function if exists public.oe_eleg_evid_mesmo_edital();
+drop function if exists public.oe_eleg_evid_protege();
+drop function if exists public.oe_territorio_normaliza(text);
 drop function if exists public.oe_eleg_protege_curadoria();
 
 -- ---------------------------------------------------------------------------
@@ -202,7 +220,9 @@ commit;
 -- ---------------------------------------------------------------------------
 select 'tabelas novas' as o_que, count(*)::text as qtd
   from information_schema.tables
- where table_schema='public' and table_name like 'oe_elegibilidade%'
+ where table_schema='public' and (table_name like 'oe_elegibilidade%' or table_name = 'oe_proposta_decisao')
+union all
+select 'triggers em oe_extracao', count(*)::text from pg_trigger where not tgisinternal and tgrelid = 'public.oe_extracao'::regclass
 union all
 select 'colunas novas em oe_rodada', count(*)::text
   from information_schema.columns
@@ -214,7 +234,8 @@ select 'funcoes e triggers da v2.1', count(*)::text from pg_proc
  where pronamespace='public'::regnamespace
    and proname in ('oe_eleg_protege_curadoria','oe_eleg_confere','oe_eleg_valida_evidencias',
                    'oe_eleg_valida_estado','oe_eleg_evid_mesmo_edital','oe_eleg_registra_historico',
-                   'oe_eleg_decidir','oe_eleg_decisao_carimba',
+                   'oe_eleg_decidir','oe_eleg_decisao_carimba','oe_contrapartida_decidir','oe_proposta_decisao_protege',
+                   'oe_extracao_protege_decisao','oe_extracao_confere_decisao','oe_eleg_evid_protege','oe_territorio_normaliza',
                    'oe_rodada_valida_etapa','oe_pendencias_publicacao','oe_edital_bloqueia_publicacao',
                    'oe_edital_protege_valor_confirmado')
 union all

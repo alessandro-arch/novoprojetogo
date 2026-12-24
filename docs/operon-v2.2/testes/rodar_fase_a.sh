@@ -24,19 +24,35 @@ etapa "espelho do banco de producao criado" ok "$AQUI/00_espelho_producao.sql"
 etapa "arnes de teste" ok "$AQUI/01_arnes.sql"
 etapa "copia das 22 + 14 propostas reais e 57 legados carregada" ok "$AQUI/05_dados_reais.sql"
 etapa "impressao digital ANTES da migracao" ok "$AQUI/06_impressao.sql"
-etapa "copia de seguranca previa" ok "$RAIZ/backup_pre_fase_a.sql"
+etapa "FASE A recusada sem copia de seguranca previa" falha "$RAIZ/migracao_v2_2_fase_a.sql"
+confere "recusa nao deixou nada para tras" "select to_regclass('public.oe_elegibilidade') is null and (select count(*) from pg_trigger where not tgisinternal and tgrelid='public.oe_extracao'::regclass) = 0"
+etapa "copia de seguranca previa conferida" ok "$RAIZ/backup_pre_fase_a.sql"
 confere "copia de seguranca fora do alcance de visitante, usuario e coletor" "select not has_schema_privilege('anon','oe_backup_pre_fase_a','usage') and not has_schema_privilege('authenticated','oe_backup_pre_fase_a','usage') and not has_schema_privilege('service_role','oe_backup_pre_fase_a','usage')"
+confere "manifesto: seis tabelas copiadas e conferidas" "select count(*) = 6 and bool_and(conferido) from oe_backup_pre_fase_a.manifesto"
+# escrita entre a copia e a migracao (coleta nao suspensa): a migracao tem de desistir
+$P -c "insert into oe_extracao (id, edital_id, campo, valor, confianca) values ('00000000-0000-0000-0000-00000000fa11','00000000-0000-0000-0000-0000000000e1','objetivo','escrita fora de hora','baixa')" >/dev/null
+etapa "FASE A recusada quando ha escrita depois da copia (coleta nao suspensa)" falha "$RAIZ/migracao_v2_2_fase_a.sql"
+$P -c "delete from oe_extracao where id = '00000000-0000-0000-0000-00000000fa11'" >/dev/null
+# escrita em andamento durante a migracao: a migracao desiste em 5 s, sem alterar nada
+( $P -c "begin; update oe_edital set titulo = titulo where id = '00000000-0000-0000-0000-0000000000e1'; select pg_sleep(8); rollback" >/dev/null 2>&1 & ) ; sleep 1
+etapa "FASE A desiste quando ha escrita em andamento (trava de 5 s)" falha "$RAIZ/migracao_v2_2_fase_a.sql"
+sleep 8
+confere "desistencia nao deixou nada para tras" "select to_regclass('public.oe_elegibilidade') is null"
 etapa "FASE A aplicada" ok "$RAIZ/migracao_v2_2_fase_a.sql"
 confere "dados identicos depois da FASE A" "select t.igual_antes()"
 etapa "FASE A reaplicada (idempotencia)" ok "$RAIZ/migracao_v2_2_fase_a.sql"
 confere "dados identicos depois da reaplicacao" "select t.igual_antes()"
 etapa "testes da FASE A executados" ok "$AQUI/07_testes_fase_a.sql"
+bash "$AQUI/09_concorrencia.sh" "$P" "$DIR" || FALHAS=$((FALHAS+1))
+etapa "restauracao da copia de seguranca (dano simulado e desfeito)" ok "$AQUI/10_restauracao.sql"
 etapa "reversao aplicada (so a FASE A existia)" ok "$RAIZ/reverter_v2_2.sql"
 etapa "reversao reexecutada (idempotencia)" ok "$RAIZ/reverter_v2_2.sql"
 etapa "conferencias pos-reversao" ok "$AQUI/08_pos_reversao_fase_a.sql"
+etapa "FASE A recusada depois da reversao sem nova copia (dados mudaram desde a copia)" falha "$RAIZ/migracao_v2_2_fase_a.sql"
+etapa "nova copia de seguranca conferida" ok "$RAIZ/backup_pre_fase_a.sql"
 etapa "FASE A reaplicada depois da reversao" ok "$RAIZ/migracao_v2_2_fase_a.sql"
 confere "dados identicos depois de migrar, reverter e migrar de novo" "select t.igual_antes()"
-confere "tabelas novas vazias depois da reaplicacao (backup nao e restaurado sozinho)" "select (select count(*) from oe_elegibilidade) + (select count(*) from oe_elegibilidade_decisao) = 0"
+confere "tabelas novas vazias depois da reaplicacao (backup nao e restaurado sozinho)" "select (select count(*) from oe_elegibilidade) + (select count(*) from oe_proposta_decisao) = 0"
 echo "-----"
 $P -At -F ' | ' -c "select case when passou then 'ok   ' else 'FALHA' end, lpad(n::text,2,'0'), nome, case when passou then '' else detalhe end from t.resultado order by n"
 echo "-----"
