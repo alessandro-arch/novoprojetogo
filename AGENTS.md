@@ -30,4 +30,4 @@
 - Service Desk list PDFs are built client-side (jsPDF, `src/lib/sd-pdf.ts`) from the exact filtered rows on screen; read-only, so no new queries or permissions and allowed during Ver como.
 - SD first access re-sends confirmation only for never-confirmed, never-used accounts with the same institutional e-mail (`canResendUnconfirmedSignup`); unblocks abandoned sign-ups.
 - SD requesters: `sd_students`, `sd_faculty`, `sd_staff` (kind `tecnico`, department not program); `sd_me` resolves all three so one request flow serves all.
-- Operon v2.1: rules in `operon-v21.ts`, preview uses sample data; docs/operon-v2.1 SQL is owner-run.
+- Operon v2.1: `operon-v21.ts` rules, sample-data preview, owner-run SQL in docs/operon-v2.1.
