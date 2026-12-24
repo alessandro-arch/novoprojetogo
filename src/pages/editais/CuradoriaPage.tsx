@@ -251,7 +251,7 @@ const CuradoriaPage = () => {
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <AdminReturnLink onNavigate={mudar} />
-            <Button variant="ghost" size="sm" onClick={() => mudar(() => navigate("/editais/curadoria/previa-v21"))}>Prévia v2.1</Button>
+            <Button variant="ghost" size="sm" onClick={() => mudar(() => navigate("/editais/curadoria/previa-v22"))}>Prévia v2.2</Button>
             <Button asChild variant="ghost" size="sm"><Link to="/editais"><ArrowLeft className="w-4 h-4 mr-1" /> Voltar</Link></Button>
             <OperonUserMenu onNavigate={mudar} />
           </div>

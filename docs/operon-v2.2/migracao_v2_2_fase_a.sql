@@ -1,17 +1,19 @@
 -- ============================================================================
--- Operon Fomento · migração para o Contrato de Dados v2.1   (REVISÃO 3, 24/12/2026)
+-- Operon Fomento · migração para o Contrato de Dados v2.2   (24/12/2026)
+-- Substitui a revisão 3 da v2.1. Acrescenta a correção jurídica [V2.2-01..04]:
+-- Lei nº 10.973/2004, art. 2º, V: ICT é entidade pública ou privada SEM fins lucrativos.
 -- FASE A · ESQUEMA.  ADITIVA · TRANSACIONAL · IDEMPOTENTE · REVERSÍVEL
 --
 -- NÃO EXECUTAR sem aprovação de Alessandro. Rodar no SQL Editor do Supabase.
 -- Revisão conjunta ProjetoGO (Lovable) sobre a revisão 2 do Hermes. Nenhum nome de
 -- tabela ou coluna foi alterado. Cada ajuste está marcado com [REV3-nn] e explicado
--- em DIAGNOSTICO_E_REVISAO_v2_1.md.
+-- em DIAGNOSTICO_E_REVISAO_v2_2.md.
 --
 -- Ordem de execução:
 --   FASE A (este arquivo)            esquema, RLS e validações
 --   FASE B  ..._fase_b_...sql        bloqueio de publicação no banco (só depois das telas)
 --   FASE C  ..._fase_c_...sql        papel de menor privilégio do coletor (decisão humana)
---   reverter_v2_1_rev3.sql           desfaz A, B e C sem perda
+--   reverter_v2_2.sql           desfaz A, B e C sem perda
 -- ============================================================================
 
 begin;
@@ -128,6 +130,12 @@ create table if not exists public.oe_elegibilidade (
 
   constraint oe_elegibilidade_chave unique (edital_id, tipo_participante, papel, natureza),
 
+  -- [V2.2-01] Lei 10.973/2004, art. 2º, V: não existe ICT privada com fins lucrativos.
+  -- A combinação não é uma vedação do edital: é inválida, e por isso não pode nem ser gravada.
+  -- (A mensagem clara vem do trigger oe_eleg_protege_curadoria; este check é a rede de segurança.)
+  constraint oe_elegibilidade_ict_natureza_ok check (
+    not (tipo_participante = 'ict' and natureza = 'privada_com_fins_lucrativos')),
+
   -- [REV3-05] estado × forma: a revisão 2 só barrava proibido+direta. Ficavam aceitos
   -- proibido+condicionada, permitido+proibida e permitido+condicionada, todos contraditórios.
   constraint oe_elegibilidade_forma_ok check (
@@ -148,9 +156,33 @@ create table if not exists public.oe_elegibilidade (
 );
 
 comment on table public.oe_elegibilidade is
-  'Elegibilidade por participante, papel e natureza (Contrato de Dados v2.1). '
+  'Elegibilidade por participante, papel e natureza (Contrato de Dados v2.2). '
   'status=confirmado so pela curadoria humana autenticada: confirmado_por e confirmado_em sao '
   'carimbados pelo banco (trigger oe_eleg_protege_curadoria), nunca informados por quem escreve.';
+-- [V2.2-01] banco em que a tabela já existia (revisão anterior aplicada em ambiente de teste):
+-- acrescenta o check. Se houver linha inválida, PARA e lista; nada é apagado nem reclassificado.
+do $$
+declare n int;
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.oe_elegibilidade'::regclass
+                    and conname='oe_elegibilidade_ict_natureza_ok') then
+    select count(*) into n from public.oe_elegibilidade
+     where tipo_participante='ict' and natureza='privada_com_fins_lucrativos';
+    if n > 0 then
+      raise exception 'Ha % classificacao(oes) ICT x privada_com_fins_lucrativos. Revise-as manualmente (a evidencia deve ser mantida) antes de migrar. Abortado.', n;
+    end if;
+    alter table public.oe_elegibilidade add constraint oe_elegibilidade_ict_natureza_ok
+      check (not (tipo_participante = 'ict' and natureza = 'privada_com_fins_lucrativos'));
+  end if;
+end $$;
+
+comment on column public.oe_elegibilidade.natureza is
+  'Natureza juridica do participante, dimensao independente de tipo_participante e de papel. '
+  'IES: publica, privada_sem_fins_lucrativos ou privada_com_fins_lucrativos. '
+  'ICT: somente publica ou privada_sem_fins_lucrativos (Lei 10.973/2004, art. 2, V); natureza '
+  'desconhecida de ICT fica como proposta pendente e nao pode ser confirmada. '
+  'Empresa: privada_com_fins_lucrativos por padrao; outra natureza exige evidencia expressa. '
+  'A elegibilidade de um tipo nunca e deduzida da de outro (empresa aceita nao autoriza IES).';
 comment on column public.oe_elegibilidade.territorio is
   'Exigencia territorial do PARTICIPANTE (curadoria), distinta de oe_edital.abrangencia. '
   'Convencao proposta para permitir filtro: vazio ou "sem_exigencia" = qualquer UF; "BR" = sede no '
@@ -204,6 +236,19 @@ declare
   v_cur   boolean := coalesce(public.oe_is_curador(), false);
   v_manut boolean := current_user in ('postgres','supabase_admin');
 begin
+  -- [V2.2-01] combinação juridicamente inexistente: bloqueada para todos, inclusive manutenção
+  if new.tipo_participante = 'ict' and new.natureza = 'privada_com_fins_lucrativos' then
+    raise exception 'Combinacao invalida: ICT nao pode ser privada com fins lucrativos (Lei 10.973/2004, art. 2, V: ICT e entidade publica ou privada sem fins lucrativos).'
+      using errcode = '23514',
+            hint = 'Se o documento trata de empresa, use tipo_participante = empresa. Se a nomenclatura for ambigua ou estrangeira, proponha ICT com natureza = nao_informado e mantenha o trecho original na evidencia para revisao humana.';
+  end if;
+  -- [V2.2-02] natureza desconhecida de ICT é pendência: fica como proposta, nunca confirmada
+  if new.status = 'confirmado' and new.tipo_participante = 'ict'
+     and new.natureza not in ('publica','privada_sem_fins_lucrativos') then
+    raise exception 'ICT com natureza desconhecida e pendencia de revisao e nao pode ser confirmada. Classifique como publica ou privada sem fins lucrativos, conforme o documento.'
+      using errcode = '23514';
+  end if;
+
   if tg_op = 'UPDATE' then
     if (new.edital_id, new.tipo_participante, new.papel, new.natureza)
        is distinct from (old.edital_id, old.tipo_participante, old.papel, old.natureza) then
@@ -269,9 +314,10 @@ create trigger oe_eleg_evid_mesmo_edital_trg
 --   muda de dono; as duas evidências divergentes precisam vir de origens distintas.
 create or replace function public.oe_eleg_confere(_id uuid) returns void
 language plpgsql set search_path = public as $$
-declare v_estado text; v_tot int; v_div int;
+declare v_estado text; v_tipo text; v_nat text; v_status text; v_tot int; v_div int;
 begin
-  select estado into v_estado from public.oe_elegibilidade where id = _id;
+  select estado, tipo_participante, natureza, status into v_estado, v_tipo, v_nat, v_status
+    from public.oe_elegibilidade where id = _id;
   if v_estado is null then return; end if;
 
   select count(*),
@@ -286,6 +332,12 @@ begin
   end if;
   if v_estado in ('permitido','proibido','condicionado') and v_tot < 1 then
     raise exception 'Elegibilidade % esta como % e nao tem nenhuma evidencia oficial.', _id, v_estado
+      using errcode = '23514';
+  end if;
+  -- [V2.2-03] empresa é privada com fins lucrativos por padrão; definição diversa (empresa
+  -- pública, por exemplo) só é confirmada com o trecho do documento que a estabelece
+  if v_status = 'confirmado' and v_tipo = 'empresa' and v_nat <> 'privada_com_fins_lucrativos' and v_tot < 1 then
+    raise exception 'Elegibilidade %: empresa com natureza % diverge do padrao (privada com fins lucrativos) e so pode ser confirmada com evidencia expressa do documento.', _id, v_nat
       using errcode = '23514';
   end if;
 end $$;

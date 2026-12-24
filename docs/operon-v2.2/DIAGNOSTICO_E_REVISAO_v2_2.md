@@ -1,4 +1,47 @@
-# Operon Editais · Contrato v2.1 · Diagnóstico e revisão conjunta do SQL (revisão 3)
+# Operon Editais · Contrato v2.2 · Diagnóstico e revisão conjunta do SQL
+
+## 0. Correção jurídica da v2.2 (24/12/2026)
+
+Este pacote substitui o da v2.1 (revisão 3). Os arquivos foram renomeados para `v2_2`; o conteúdo
+das seções 1 a 7 continua valendo, com os acréscimos abaixo, marcados no SQL com `[V2.2-nn]`.
+**Nada foi executado em produção, nenhuma ficha curada foi alterada e nada foi publicado.**
+
+Base: Lei nº 10.973/2004, art. 2º, V. ICT é entidade pública ou privada **sem** fins lucrativos.
+Não existe ICT privada com fins lucrativos.
+
+| Regra | Banco (fase A) | Telas e filtros |
+|---|---|---|
+| IES admite as três naturezas | sem mudança | filtro oferece as três |
+| ICT só pública ou privada sem fins lucrativos | `[V2.2-01]` trigger com mensagem clara e check `oe_elegibilidade_ict_natureza_ok`; vale para curadoria, agente, coletor e manutenção, em qualquer estado, inclusive `proibido` | filtro de ICT não oferece "com fins lucrativos"; pela URL, a combinação devolve aviso e nenhuma chamada |
+| ICT de natureza desconhecida é pendência | `[V2.2-02]` fica como proposta e não pode ser confirmada; a fase B nomeia a pendência e bloqueia a publicação | aviso na matriz, botão de confirmar desligado, não conta como elegível |
+| Empresa é privada com fins lucrativos por padrão | `[V2.2-03]` outra natureza só é confirmada com evidência expressa | filtro de empresa só oferece o padrão; a curadoria vê o alerta |
+| Tipo, natureza e papel independentes | chave única já era edital × tipo × papel × natureza | a resposta a um perfil só usa linhas do mesmo tipo: empresa aceita não autoriza IES; regra de empresa não gera aviso de restrição para IES |
+| Nomenclatura ambígua ou estrangeira | propor ICT com `natureza = nao_informado` e juntar o trecho original; evidência não se apaga | o trecho original aparece ao lado do alerta, para a revisão humana |
+
+A combinação inválida nunca é mostrada como categoria nem como "proibido pelo edital". Se um
+registro assim chegar por outro caminho, a tela o mostra como "Registro a reclassificar", com a
+evidência original, e ele não sustenta nenhuma resposta ao público.
+
+Dados de exemplo ajustados: a linha "ICT privada com fins lucrativos, proibido" do exemplo CAPES foi
+retirada (a vedação a instituições com fins lucrativos passou a ser das IES, que é o que ela é); a ICT
+do exemplo CONFAP, descrita em inglês como "entities", virou proposta de natureza não definida; a ICT
+do exemplo CNPq foi desdobrada em pública e privada sem fins lucrativos.
+
+Testes desta entrega, em PostgreSQL isolado e descartável: **103 de 103 testes de comportamento e
+16 de 16 etapas de ambiente** (eram 86), incluindo: ICT com fins lucrativos rejeitada para curadora,
+`service_role`, coletor e `postgres`, também como `proibido` e com o trigger desligado; mensagem
+citando a lei; ICT de natureza desconhecida aceita como proposta com o trecho original e recusada na
+confirmação; IES sem fins permitida e com fins proibida no mesmo edital e papel; chamada empresarial
+confirmada sem nenhuma linha de IES; empresa pública só confirmada com evidência. Nas telas, 25 testes.
+
+Pendente de conferência: o texto do contrato v2.2 do Hermes não foi enviado. Estes scripts seguem a
+regra do prompt corretivo; quando o contrato chegar, é preciso conferir se ele usa os mesmos nomes
+(`nao_informado` para natureza desconhecida de ICT) e se o coletor já deixou de propor
+`ict` × `privada_com_fins_lucrativos`, porque essas gravações passarão a ser recusadas.
+
+---
+
+# Histórico: diagnóstico da v2.1 (revisão 3)
 
 24/12/2026. ProjetoGO (Lovable), sobre os arquivos do Hermes: `migracao_v2_1.sql` (revisão 2),
 `reverter_v2_1.sql`, `CONTRATO_DADOS.md` v2.1, `CHANGELOG_SQL_v2.md` e `PROMPT_LOVABLE_v2.md`.
@@ -12,11 +55,11 @@ manual destes arquivos, com aprovação de Alessandro.**
 
 | Arquivo | Para quê |
 |---|---|
-| `migracao_v2_1_rev3.sql` | FASE A. Esquema, validações, RLS e privilégios. Substitui a revisão 2. |
-| `migracao_v2_1_rev3_fase_b_bloqueio_publicacao.sql` | FASE B. Bloqueio de publicação no banco. Só depois das telas novas no ar. |
-| `migracao_v2_1_rev3_fase_c_coletor.sql` | FASE C. Papel de menor privilégio do coletor. Decisão humana (pendência 2 do changelog). |
-| `reverter_v2_1_rev3.sql` | Desfaz A, B e C sem perda. Substitui a reversão da revisão 2. |
-| `testes/` | Espelho do banco real, arnês, 86 testes e prova dos defeitos da revisão 2. |
+| `migracao_v2_2_fase_a.sql` | FASE A. Esquema, validações, RLS e privilégios. Substitui a revisão 2. |
+| `migracao_v2_2_fase_b_bloqueio_publicacao.sql` | FASE B. Bloqueio de publicação no banco. Só depois das telas novas no ar. |
+| `migracao_v2_2_fase_c_coletor.sql` | FASE C. Papel de menor privilégio do coletor. Decisão humana (pendência 2 do changelog). |
+| `reverter_v2_2.sql` | Desfaz A, B e C sem perda. Substitui a reversão da revisão 2. |
+| `testes/` | Espelho do banco real, arnês, 103 testes e prova dos defeitos da revisão 2. |
 
 Nenhuma tabela ou coluna do contrato foi renomeada. Os ajustes estão marcados no SQL com `[REV3-nn]`.
 

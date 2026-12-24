@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   apresentarPrazo, atualizacoesPendentes, avisoFinsLucrativos, confirmarElegibilidade, decidirProposta, estadoDaRodada,
   FILTROS_PADRAO, filtrarCatalogo, linkEvidencia, matrizElegibilidade, montarCronograma, pendenciasPublicacao,
-  podeAvisarSeguidor, publicoElegivel, respostaParaPerfil, rodadasDeInscricao, situacaoDaChamada, ufsExigidas, type FichaV21,
+  naturezasDoFiltro, podeAvisarSeguidor, problemaCombinacao, publicoElegivel, respostaParaPerfil, rodadasDeInscricao, situacaoDaChamada, ufsExigidas, type FichaV21,
 } from "@/lib/operon-v21";
 import { AGORA_EXEMPLO, FICHAS_EXEMPLO } from "@/lib/operon-v21-exemplos";
 
@@ -10,16 +10,79 @@ const ficha = (id: string): FichaV21 => structuredClone(FICHAS_EXEMPLO.find(f =>
 const ids = (l: FichaV21[]) => l.map(f => f.id);
 const filtrar = (f: Partial<typeof FILTROS_PADRAO>) => filtrarCatalogo(FICHAS_EXEMPLO, { ...FILTROS_PADRAO, ...f }, AGORA_EXEMPLO);
 
-describe("Operon v2.1: elegibilidade", () => {
-  it("teste 1: ICT sem fins permitida e com fins proibida no mesmo edital e papel, lado a lado", () => {
+describe("Operon v2.2: elegibilidade", () => {
+  it("teste 1: IES privada sem fins permitida e com fins proibida no mesmo edital e papel, lado a lado", () => {
     const capes = ficha("ex-capes-11");
-    const [grupo] = matrizElegibilidade(capes.elegibilidade);
-    expect(grupo).toMatchObject({ tipo: "ict", papel: "executora" });
+    const grupo = matrizElegibilidade(capes.elegibilidade).find(g => g.tipo === "ies")!;
+    expect(grupo).toMatchObject({ tipo: "ies", papel: "executora" });
     expect(grupo.linhas.map(l => [l.natureza, l.estado])).toEqual([
       ["publica", "permitido"], ["privada_sem_fins_lucrativos", "permitido"], ["privada_com_fins_lucrativos", "proibido"],
     ]);
-    expect(respostaParaPerfil(capes, { tipo: "ict", natureza: "privada_sem_fins_lucrativos" })).toBe("permitido");
-    expect(respostaParaPerfil(capes, { tipo: "ict", natureza: "privada_com_fins_lucrativos" })).toBe("proibido");
+    expect(respostaParaPerfil(capes, { tipo: "ies", natureza: "privada_sem_fins_lucrativos" })).toBe("permitido");
+    expect(respostaParaPerfil(capes, { tipo: "ies", natureza: "privada_com_fins_lucrativos" })).toBe("proibido");
+  });
+
+  it("ICT só admite natureza pública ou privada sem fins lucrativos (Lei 10.973/2004, art. 2º, V)", () => {
+    expect(naturezasDoFiltro("ict")).toEqual(["publica", "privada_sem_fins_lucrativos"]);
+    expect(naturezasDoFiltro("ies")).toEqual(["publica", "privada_sem_fins_lucrativos", "privada_com_fins_lucrativos"]);
+    expect(naturezasDoFiltro("empresa")).toEqual(["privada_com_fins_lucrativos"]);
+    expect(problemaCombinacao("ict", "privada_com_fins_lucrativos")).toMatchObject({ codigo: "combinacao_invalida", texto: expect.stringMatching(/10\.973\/2004/) });
+    expect(problemaCombinacao("ict", "publica")).toBeNull();
+    expect(problemaCombinacao("ies", "privada_com_fins_lucrativos")).toBeNull();
+    // nenhum exemplo carrega a combinação inválida
+    expect(FICHAS_EXEMPLO.flatMap(f => f.elegibilidade).filter(l => l.tipo_participante === "ict" && l.natureza === "privada_com_fins_lucrativos")).toEqual([]);
+    const capes = ficha("ex-capes-11");
+    expect(matrizElegibilidade(capes.elegibilidade).find(g => g.tipo === "ict")!.linhas.map(l => l.natureza)).toEqual(["publica", "privada_sem_fins_lucrativos"]);
+    expect(respostaParaPerfil(capes, { tipo: "ict", natureza: "privada_com_fins_lucrativos" })).toBe("combinacao_invalida");
+  });
+
+  it("combinação inválida vinda de fora não é categoria válida nem vedação do edital: vira pendência e não pode ser confirmada", () => {
+    const capes = ficha("ex-capes-11");
+    const invalida = { ...capes.elegibilidade[0], id: "x", natureza: "privada_com_fins_lucrativos" as const, estado: "proibido" as const, forma: "proibida" as const };
+    const comInvalida = { ...capes, elegibilidade: [...capes.elegibilidade, invalida] };
+    expect(pendenciasPublicacao(comInvalida).map(p => p.codigo)).toContain("combinacao_invalida");
+    expect(invalida.evidencias).toHaveLength(1); // a evidência original fica para a revisão humana
+    expect(() => confirmarElegibilidade({ ...comInvalida, elegibilidade: [{ ...invalida, status: "proposto" }] }, "x", "Ana")).toThrow(/ICT não pode ser privada com fins lucrativos/);
+    // mesmo gravada como "permitido", não sustenta resposta alguma
+    const permitida = { ...capes, elegibilidade: [{ ...invalida, estado: "permitido" as const, forma: "direta" as const }] };
+    expect(publicoElegivel(permitida)).toEqual([]);
+  });
+
+  it("ICT de natureza desconhecida é pendência, nunca elegibilidade confirmada; a evidência original fica", () => {
+    const confap = ficha("ex-confap-116");
+    const ict = confap.elegibilidade.find(l => l.tipo_participante === "ict")!;
+    expect(ict).toMatchObject({ natureza: "nao_informado", status: "proposto" });
+    expect(ict.evidencias[0].trecho).toMatch(/independent entities/);
+    expect(pendenciasPublicacao(confap).map(p => p.codigo)).toEqual(["ict_natureza_desconhecida", "elegibilidade_nao_revisada"]);
+    expect(() => confirmarElegibilidade(confap, ict.id, "Ana")).toThrow(/Natureza da ICT não definida/);
+    expect(respostaParaPerfil(confap, { tipo: "ict" })).toBe("sem_informacao");
+    // ainda que chegasse confirmada, não contaria
+    const forcada = { ...confap, elegibilidade: confap.elegibilidade.map(l => l.id === ict.id ? { ...l, status: "confirmado" as const } : l) };
+    expect(respostaParaPerfil(forcada, { tipo: "ict", natureza: "publica" })).toBe("sem_informacao");
+    expect(publicoElegivel(forcada)).not.toContain("ICT (sob condição)");
+  });
+
+  it("chamada empresarial não concede elegibilidade a IES; empresa não se confunde com ICT", () => {
+    const finep = ficha("ex-finep-755");
+    expect(respostaParaPerfil(finep, { tipo: "empresa", natureza: "privada_com_fins_lucrativos" })).toBe("permitido");
+    expect(respostaParaPerfil(finep, { tipo: "ies", natureza: "privada_com_fins_lucrativos" })).toBe("sem_informacao");
+    expect(respostaParaPerfil(finep, { tipo: "ies" })).toBe("sem_informacao");
+    expect(respostaParaPerfil(finep, { tipo: "ict" })).toBe("sem_informacao");
+    expect(publicoElegivel(finep)).toEqual(["Empresa"]);
+    expect(ids(filtrar({ visao: "nacional", tipo: "ies", natureza: "privada_com_fins_lucrativos" }).lista)).not.toContain("ex-finep-755");
+    // regra de empresa não vira aviso de restrição para IES
+    const vedaEmpresa = { ...finep, elegibilidade: finep.elegibilidade.map(l => ({ ...l, estado: "proibido" as const, forma: "proibida" as const })) };
+    expect(avisoFinsLucrativos(vedaEmpresa)).toBeNull();
+  });
+
+  it("empresa é privada com fins lucrativos por padrão; outra natureza exige evidência expressa", () => {
+    expect(problemaCombinacao("empresa", "privada_com_fins_lucrativos")).toBeNull();
+    expect(problemaCombinacao("empresa", "publica")?.codigo).toBe("natureza_fora_do_padrao");
+    const finep = ficha("ex-finep-755");
+    const publica = { ...finep.elegibilidade[0], id: "p", natureza: "publica" as const, status: "proposto" as const, estado: "nao_informado" as const, forma: null, evidencias: [] };
+    expect(() => confirmarElegibilidade({ ...finep, elegibilidade: [publica] }, "p", "Ana")).toThrow(/definição expressa/);
+    const comProva = { ...publica, evidencias: finep.elegibilidade[0].evidencias };
+    expect(confirmarElegibilidade({ ...finep, elegibilidade: [comProva] }, "p", "Ana").elegibilidade[0].status).toBe("confirmado");
   });
 
   it("desconhecido nunca vira autorização", () => {
@@ -37,7 +100,7 @@ describe("Operon v2.1: elegibilidade", () => {
   });
 });
 
-describe("Operon v2.1: publicação", () => {
+describe("Operon v2.2: publicação", () => {
   it("teste 2: conflito com duas evidências divergentes bloqueia a publicação", () => {
     const fapes = ficha("ex-fapes-01");
     const conflito = fapes.elegibilidade.find(l => l.estado === "conflito_documental")!;
@@ -52,7 +115,7 @@ describe("Operon v2.1: publicação", () => {
     expect(pendenciasPublicacao({ ...ficha("ex-cnpq-40"), restricao_ies: "pendente_conflito" })[0].codigo).toBe("restricao_em_conflito");
   });
 
-  it("teste 7: ficha antiga, sem dados da v2.1, continua publicável e legível", () => {
+  it("teste 7: ficha antiga, sem dados da v2.2, continua publicável e legível", () => {
     const antiga = ficha("ex-antiga");
     expect(pendenciasPublicacao(antiga)).toEqual([]);
     expect(montarCronograma(antiga.rodadas).rodadas).toHaveLength(1);
@@ -61,7 +124,7 @@ describe("Operon v2.1: publicação", () => {
   });
 });
 
-describe("Operon v2.1: cronograma e prazos", () => {
+describe("Operon v2.2: cronograma e prazos", () => {
   it("teste 3: três rodadas com etapas, cada etapa presa à sua rodada", () => {
     const { rodadas, orfas } = montarCronograma(ficha("ex-fapes-01").rodadas);
     expect(rodadas.map(r => [r.rodada.id, r.etapas.map(e => e.etapa)])).toEqual([
@@ -111,7 +174,7 @@ describe("Operon v2.1: cronograma e prazos", () => {
   });
 });
 
-describe("Operon v2.1: catálogo público", () => {
+describe("Operon v2.2: catálogo público", () => {
   it("teste 5: visão nacional só traz chamadas abertas a qualquer UF; visão ES prioriza a FAPES", () => {
     const nacional = ids(filtrar({ visao: "nacional" }).lista);
     expect(nacional).toEqual(expect.arrayContaining(["ex-capes-11", "ex-cnpq-40", "ex-confap-116", "ex-finep-755"]));
@@ -130,14 +193,22 @@ describe("Operon v2.1: catálogo público", () => {
     const empresa = filtrar({ visao: "nacional", tipo: "empresa" });
     expect(ids(empresa.lista)).toEqual(["ex-confap-116", "ex-cnpq-40", "ex-finep-755"]);
     expect(ids(filtrar({ visao: "nacional", tipo: "empresa", incluirCondicionadas: false }).lista)).toEqual(["ex-cnpq-40", "ex-finep-755"]);
-    expect(ids(filtrar({ visao: "nacional", tipo: "ict", natureza: "privada_com_fins_lucrativos" }).lista)).toEqual(["ex-confap-116", "ex-cnpq-40"]);
+    // perfil que a lei não admite: nenhuma chamada, nenhuma "sem informação", e o motivo explicado
+    expect(filtrar({ visao: "nacional", tipo: "ict", natureza: "privada_com_fins_lucrativos" })).toEqual({ lista: [], semInformacao: [], aviso: expect.stringMatching(/ICT não pode ser privada com fins lucrativos/) });
+    const ict = filtrar({ visao: "nacional", tipo: "ict", natureza: "privada_sem_fins_lucrativos" });
+    expect(ids(ict.lista)).toEqual(["ex-capes-11", "ex-cnpq-40"]);
+    expect(ids(ict.semInformacao)).toContain("ex-confap-116");
+    expect(ict.aviso).toBeNull();
+    // IES com e sem fins lucrativos recebem respostas diferentes no mesmo catálogo
+    expect(ids(filtrar({ visao: "nacional", tipo: "ies", natureza: "privada_sem_fins_lucrativos" }).lista)).toContain("ex-capes-11");
+    expect(ids(filtrar({ visao: "nacional", tipo: "ies", natureza: "privada_com_fins_lucrativos" }).lista)).not.toContain("ex-capes-11");
     expect(ids(filtrar({ visao: "nacional", tipo: "ict", papel: "proponente" }).lista)).toEqual([]);
     // sem classificação confirmada, a chamada é contada à parte e não entra como elegível
     expect(ids(empresa.semInformacao)).toEqual(["ex-capes-11", "ex-antiga"]);
   });
 });
 
-describe("Operon v2.1: decisões da curadoria", () => {
+describe("Operon v2.2: decisões da curadoria", () => {
   it("teste 8: retificação marca os campos atingidos e não altera o valor aprovado", () => {
     const capes = ficha("ex-capes-11");
     expect(atualizacoesPendentes(capes)).toEqual([{ documento: expect.objectContaining({ id: "capes11-ret1" }), campos: ["hora_declarada"] }]);

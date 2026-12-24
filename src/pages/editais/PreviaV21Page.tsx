@@ -13,7 +13,7 @@ export default function PreviaV21Page() {
       <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-primary"><FileText className="h-5 w-5 text-primary-foreground" aria-hidden="true" /></div>
-          <div><h1 className="text-lg font-bold font-heading text-foreground">Operon Editais</h1><p className="text-xs text-muted-foreground">Prévia do contrato de dados v2.1</p></div>
+          <div><h1 className="text-lg font-bold font-heading text-foreground">Operon Editais</h1><p className="text-xs text-muted-foreground">Prévia do contrato de dados v2.2</p></div>
         </div>
         <Button asChild variant="ghost" size="sm"><Link to="/editais/curadoria"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Voltar à curadoria</Link></Button>
       </div>

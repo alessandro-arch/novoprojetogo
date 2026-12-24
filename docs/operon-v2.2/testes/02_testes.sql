@@ -1,20 +1,78 @@
--- Testes de comportamento da REVISÃO 3 (fases A, B e C aplicadas). Banco isolado.
+-- Testes de comportamento da v2.2 (fases A, B e C aplicadas). Banco isolado.
 \set ON_ERROR_STOP on
 begin;
 
--- ---------- T1 · naturezas diferentes, mesmo edital e papel ----------
-select t.caso('T1 ICT sem fins permitida e com fins proibida, mesmo edital e papel', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+-- ---------- T1 · naturezas diferentes, mesmo edital e papel (IES: as três naturezas são válidas) ----------
+select t.caso('T1 IES sem fins permitida e IES com fins proibida, mesmo edital e papel', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma, status) values
-    ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-0000000000e1','ict','executora','privada_sem_fins_lucrativos','permitido','direta','proposto'),
-    ('00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-0000000000e1','ict','executora','privada_com_fins_lucrativos','proibido','proibida','proposto');
+    ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-0000000000e1','ies','executora','privada_sem_fins_lucrativos','permitido','direta','proposto'),
+    ('00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-0000000000e1','ies','executora','privada_com_fins_lucrativos','proibido','proibida','proposto');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, pagina, trecho) values
-    ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-0000000000d1','3.1','4','ICT publica ou entidade sem fins lucrativos'),
-    ('00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-0000000000d1','3.1','4','ICT publica ou entidade sem fins lucrativos');
+    ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-0000000000d1','3.1','4','IES publica ou privada sem fins lucrativos'),
+    ('00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-0000000000d1','3.1','4','IES publica ou privada sem fins lucrativos');
 $q$, true);
-select t.caso('T1 as duas linhas coexistem com estados diferentes', 'ok', 'postgres', null, $q$
-  select t.exige((select count(distinct estado) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ict' and papel='executora') = 2) $q$);
+select t.caso('T1 as duas linhas de IES coexistem com estados diferentes', 'ok', 'postgres', null, $q$
+  select t.exige((select count(distinct estado) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ies' and papel='executora') = 2) $q$);
 select t.caso('T1b chave unica rejeita duplicata', '23505', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
-  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','executora','privada_sem_fins_lucrativos','nao_informado') $q$);
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ies','executora','privada_sem_fins_lucrativos','nao_informado') $q$);
+
+-- ---------- V2.2 · Lei 10.973/2004, art. 2º, V: ICT é pública ou privada sem fins lucrativos ----------
+select t.caso('V1 ICT publica e ICT privada sem fins lucrativos sao aceitas', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values
+    ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-0000000000e1','ict','executora','publica','permitido','direta'),
+    ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-0000000000e1','ict','executora','privada_sem_fins_lucrativos','permitido','direta');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values
+    ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-0000000000d1','3.1','ICT publica ou privada sem fins lucrativos'),
+    ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-0000000000d1','3.1','ICT publica ou privada sem fins lucrativos'); $q$);
+select t.caso('V2 ICT privada com fins lucrativos e rejeitada pela curadoria', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','executora','privada_com_fins_lucrativos','nao_informado') $q$);
+select t.caso('V2 nem como vedacao do edital (proibido) a combinacao e aceita', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-000000000203','00000000-0000-0000-0000-0000000000e1','ict','executora','privada_com_fins_lucrativos','proibido','proibida');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000203','00000000-0000-0000-0000-0000000000d1','3.1','ICT publica ou privada sem fins lucrativos'); $q$);
+select t.caso('V2 ICT com fins lucrativos rejeitada para o agente (service_role)', '23514', 'service_role', null, $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','parceira','privada_com_fins_lucrativos','pendente_analise') $q$);
+select t.caso('V2 ICT com fins lucrativos rejeitada para o coletor', '23514', 'operon_coletor', null, $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','parceira','privada_com_fins_lucrativos','pendente_analise') $q$);
+select t.caso('V2 ICT com fins lucrativos rejeitada ate na manutencao (postgres)', '23514', 'postgres', null, $q$
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','parceira','privada_com_fins_lucrativos','pendente_analise') $q$);
+select t.caso('V2 o check tambem barra, mesmo com o trigger desligado', '23514', 'postgres', null, $q$
+  alter table oe_elegibilidade disable trigger oe_eleg_protege_curadoria_trg;
+  insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','parceira','privada_com_fins_lucrativos','pendente_analise') $q$);
+select t.caso('V2 a mensagem de erro cita a lei e orienta o que fazer', 'ok', 'postgres', null, $q$
+  do $d$ declare m text; h text; begin
+    begin
+      insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','ict','parceira','privada_com_fins_lucrativos','pendente_analise');
+    exception when check_violation then get stacked diagnostics m = message_text, h = pg_exception_hint; end;
+    perform t.exige(m like '%ICT nao pode ser privada com fins lucrativos%' and m like '%10.973/2004%' and h like '%empresa%' and h like '%revisao humana%', coalesce(m,'sem erro'));
+  end $d$ $q$);
+select t.caso('V3 nomenclatura ambigua: ICT de natureza desconhecida entra como proposta, com o trecho original', 'ok', 'operon_coletor', null, $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma, condicao) values ('00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-0000000000e1','ict','parceira','nao_informado','condicionado','condicionada','Consorcio internacional');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-0000000000d1','4.2','Research and technology organisations, including private RTOs, are eligible.');
+  select t.exige((select count(*) from oe_elegibilidade_evidencia where elegibilidade_id='00000000-0000-0000-0000-000000000204' and trecho like 'Research and technology%') = 1) $q$, true);
+select t.caso('V3 ICT de natureza desconhecida NAO pode ser confirmada', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000204' $q$);
+select t.caso('V3 a pendencia de publicacao nomeia a ICT de natureza desconhecida', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  select t.exige(array_to_string(oe_pendencias_publicacao('00000000-0000-0000-0000-0000000000e1'), ' ') like '%ICT com natureza desconhecida%') $q$);
+select t.caso('V3 a evidencia original da proposta ambigua nao pode ser apagada', '42501', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  delete from oe_elegibilidade_evidencia where elegibilidade_id='00000000-0000-0000-0000-000000000204' $q$);
+select t.caso('V4 empresa privada com fins lucrativos e o padrao e pode ser confirmada', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-0000000000e1','empresa','proponente','privada_com_fins_lucrativos','permitido','direta');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-0000000000d1','2.1','Sao elegiveis empresas brasileiras');
+  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000205' $q$, true);
+select t.caso('V4 chamada empresarial NAO concede elegibilidade a IES: nenhuma linha de IES proponente nasce', 'ok', 'postgres', null, $q$
+  select t.exige((select count(*) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ies' and papel='proponente' and estado in ('permitido','condicionado')) = 0);
+  select t.exige((select count(*) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='empresa' and papel='proponente' and status='confirmado') = 1) $q$);
+select t.caso('V4 empresa com natureza fora do padrao NAO e confirmada sem evidencia expressa', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000e1','empresa','coexecutora','publica','nao_informado');
+  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000206' $q$);
+select t.caso('V4 empresa publica e confirmada quando o documento a define expressamente', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000e1','empresa','coexecutora','publica','permitido','direta');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000d1','2.2','Empresas publicas e sociedades de economia mista podem ser coexecutoras');
+  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000206' $q$);
+select t.caso('V5 tipo, natureza e papel sao independentes: a mesma IES com fins lucrativos tem respostas diferentes por papel', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma, condicao) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000e1','ies','parceira','privada_com_fins_lucrativos','condicionado','condicionada','Sem repasse de recursos');
+  insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000d1','3.4','Instituicoes com fins lucrativos podem ser parceiras, sem repasse');
+  select t.exige((select count(distinct estado) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ies' and natureza='privada_com_fins_lucrativos' and papel in ('executora','parceira')) = 2) $q$);
 select t.caso('Estado afirmativo sem evidencia e bloqueado', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000000e1','empresa','executora','privada_com_fins_lucrativos','permitido') $q$);
 

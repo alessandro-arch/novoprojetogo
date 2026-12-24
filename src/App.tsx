@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { FomentoAuthProvider } from "@/contexts/FomentoAuthContext";
 import ViewAsBar from "@/components/ViewAsSwitcher";
@@ -67,7 +67,8 @@ const App = () => (
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["icca_admin"]}><AdminPanel /></ProtectedRoute>} />
               <Route path="/editais/login" element={<EditaisLogin />} />
-              <Route path="/editais/curadoria/previa-v21" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><PreviaV21Page /></ProtectedRoute>} />
+              <Route path="/editais/curadoria/previa-v22" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><PreviaV21Page /></ProtectedRoute>} />
+              <Route path="/editais/curadoria/previa-v21" element={<Navigate to="/editais/curadoria/previa-v22" replace />} />
               <Route path="/editais/curadoria" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><CuradoriaPage /></ProtectedRoute>} />
               {/* TODO: controle por plano e afiliação institucional em etapa posterior */}
               <Route path="/editais" element={<ProtectedRoute loginPath="/editais/login"><OperonAccessGate><OperonLayout /></OperonAccessGate></ProtectedRoute>}>

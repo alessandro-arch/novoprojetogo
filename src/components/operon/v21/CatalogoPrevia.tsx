@@ -14,7 +14,7 @@ import AbrangenciaBadge from "@/components/operon/AbrangenciaBadge";
 import MatrizElegibilidade from "@/components/operon/v21/Elegibilidade";
 import Cronograma, { PrazoOficial } from "@/components/operon/v21/Cronograma";
 import {
-  avisoFinsLucrativos, FILTROS_PADRAO, filtrarCatalogo, publicoElegivel, ROTULO_NATUREZA, ROTULO_PAPEL, ROTULO_SITUACAO_CHAMADA,
+  avisoFinsLucrativos, BASE_LEGAL_ICT, FILTROS_PADRAO, filtrarCatalogo, naturezasDoFiltro, publicoElegivel, ROTULO_NATUREZA, ROTULO_PAPEL, ROTULO_SITUACAO_CHAMADA,
   ROTULO_TIPO, situacaoDaChamada, type FichaV21, type FiltrosCatalogo,
 } from "@/lib/operon-v21";
 import { AGORA_EXEMPLO, FICHAS_EXEMPLO } from "@/lib/operon-v21-exemplos";
@@ -43,7 +43,14 @@ export default function CatalogoPrevia() {
   const f = Object.fromEntries(CHAVES.map(k => [k, k === "incluirCondicionadas" ? params.get(k) !== "nao" : params.get(k) ?? FILTROS_PADRAO[k]])) as unknown as FiltrosCatalogo;
   const soSeguidos = params.get("seguidos") === "sim";
   const definir = (k: string, v: string) => setParams(p => { p.set(k, v); return p; }, { replace: true });
-  const { lista, semInformacao } = filtrarCatalogo(FICHAS_EXEMPLO, f, AGORA_EXEMPLO);
+  const { lista, semInformacao, aviso } = filtrarCatalogo(FICHAS_EXEMPLO, f, AGORA_EXEMPLO);
+  const naturezas = naturezasDoFiltro(f.tipo);
+  // ao trocar o participante, a natureza que ele não admite deixa de valer
+  const definirTipo = (v: string) => setParams(p => {
+    p.set("tipo", v);
+    if (!(naturezasDoFiltro(v as FiltrosCatalogo["tipo"]) as string[]).includes(p.get("natureza") ?? "")) p.delete("natureza");
+    return p;
+  }, { replace: true });
   const visiveis = soSeguidos ? lista.filter(e => seguidos.has(e.id)) : lista;
   const alternar = (id: string) => setSeguidos(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const todos = (rotulos: Record<string, string>, todosRotulo: string, todosValor = "todos"): [string, string][] => [[todosValor, todosRotulo], ...Object.entries(rotulos)];
@@ -56,10 +63,13 @@ export default function CatalogoPrevia() {
         <Filtro id="visao" rotulo="Visão" valor={f.visao} onChange={v => definir("visao", v)} opcoes={[["es", "Espírito Santo"], ["nacional", "Nacional (qualquer UF)"]]} />
         <Filtro id="situacao" rotulo="Situação" valor={f.situacao} onChange={v => definir("situacao", v)} opcoes={todos(ROTULO_SITUACAO_CHAMADA, "Todas", "todas")} />
         <Filtro id="abrangencia" rotulo="Abrangência" valor={f.abrangencia} onChange={v => definir("abrangencia", v)} opcoes={[["todas", "Todas"], ["estadual", "Estadual"], ["nacional", "Nacional"], ["internacional", "Internacional"]]} />
-        <Filtro id="tipo" rotulo="Quem vai participar" valor={f.tipo} onChange={v => definir("tipo", v)} opcoes={todos(ROTULO_TIPO, "Qualquer participante")} />
-        <Filtro id="natureza" rotulo="Natureza jurídica" valor={f.natureza} onChange={v => definir("natureza", v)} opcoes={[["todas", "Qualquer natureza"], ["publica", ROTULO_NATUREZA.publica], ["privada_sem_fins_lucrativos", ROTULO_NATUREZA.privada_sem_fins_lucrativos], ["privada_com_fins_lucrativos", ROTULO_NATUREZA.privada_com_fins_lucrativos]]} />
+        <Filtro id="tipo" rotulo="Quem vai participar" valor={f.tipo} onChange={definirTipo} opcoes={todos(ROTULO_TIPO, "Qualquer participante")} />
+        <Filtro id="natureza" rotulo="Natureza jurídica" valor={f.natureza} onChange={v => definir("natureza", v)} opcoes={[["todas", "Qualquer natureza"], ...naturezas.map((n): [string, string] => [n, ROTULO_NATUREZA[n]])]} />
         <Filtro id="papel" rotulo="Papel" valor={f.papel} onChange={v => definir("papel", v)} opcoes={todos(ROTULO_PAPEL, "Qualquer papel")} />
       </div>
+      {f.tipo === "ict" && <p className="text-xs text-muted-foreground">ICT é entidade pública ou privada sem fins lucrativos ({BASE_LEGAL_ICT}). Empresas de inovação entram como Empresa.</p>}
+      {f.tipo === "ies" && <p className="text-xs text-muted-foreground">Aceitar empresas privadas não significa aceitar IES com fins lucrativos: cada participante tem a sua própria regra.</p>}
+      {aviso && <p role="alert" className="flex gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm text-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{aviso} Escolha outra natureza ou outro participante.</span></p>}
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <div className="flex items-center gap-2"><Switch id="cond" checked={f.incluirCondicionadas} disabled={f.tipo === "todos"} onCheckedChange={v => definir("incluirCondicionadas", v ? "sim" : "nao")} /><Label htmlFor="cond">Incluir participação sob condição, como parcerias</Label></div>
         <div className="flex items-center gap-2"><Switch id="seg" checked={soSeguidos} onCheckedChange={v => definir("seguidos", v ? "sim" : "nao")} /><Label htmlFor="seg">Só as que eu acompanho ({seguidos.size})</Label></div>

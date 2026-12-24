@@ -1,5 +1,5 @@
 -- ============================================================================
--- Operon Fomento · Contrato v2.1 · REVISÃO 3 · FASE C · PAPEL DE MENOR PRIVILÉGIO DO COLETOR
+-- Operon Fomento · Contrato v2.2 · FASE C · PAPEL DE MENOR PRIVILÉGIO DO COLETOR
 --
 -- NÃO EXECUTAR sem aprovação de Alessandro. Depende da FASE A.
 -- Separada da FASE A porque é a pendência nº 2 do changelog (decisão humana): criar o papel
@@ -130,6 +130,9 @@ create policy oe_extracao_coletor_atualiza on public.oe_extracao
   for update to operon_coletor
   using (status = 'pendente') with check (status = 'pendente');
 
+-- [V2.2-04] o coletor também não grava ICT x privada_com_fins_lucrativos (trigger e check da
+-- fase A valem para todos os papéis). Nomenclatura ambígua ou estrangeira: propor ICT com
+-- natureza = nao_informado e juntar o trecho original, que fica para a revisão humana.
 drop policy if exists oe_eleg_coletor_le on public.oe_elegibilidade;
 create policy oe_eleg_coletor_le on public.oe_elegibilidade
   for select to operon_coletor using (true);

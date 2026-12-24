@@ -1,4 +1,4 @@
-// DADOS DE EXEMPLO da prévia do contrato v2.1. Nada aqui vem do banco nem é gravado nele.
+// DADOS DE EXEMPLO da prévia do contrato v2.2. Nada aqui vem do banco nem é gravado nele.
 // Os casos imitam os cenários do contrato (seções 11 e 12); textos e endereços são ilustrativos.
 import type { DocumentoOficial, Elegibilidade, Evidencia, FichaV21, LinhaRodada, PropostaExtracao } from "@/lib/operon-v21";
 
@@ -70,8 +70,13 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
         evidencias: [ev("capes11-e1", "capes11-g1", "capes11-edital", "3.1", "2", "A instituição executora deverá ser ICT pública ou entidade privada sem fins lucrativos.")] }),
       eleg({ id: "capes11-g2", edital_id: "ex-capes-11", tipo_participante: "ict", papel: "executora", natureza: "privada_sem_fins_lucrativos", estado: "permitido", forma: "direta",
         evidencias: [ev("capes11-e2", "capes11-g2", "capes11-edital", "3.1", "2", "A instituição executora deverá ser ICT pública ou entidade privada sem fins lucrativos.")] }),
-      eleg({ id: "capes11-g3", edital_id: "ex-capes-11", tipo_participante: "ict", papel: "executora", natureza: "privada_com_fins_lucrativos", estado: "proibido", forma: "proibida",
-        evidencias: [ev("capes11-e3", "capes11-g3", "capes11-edital", "3.1", "2", "A instituição executora deverá ser ICT pública ou entidade privada sem fins lucrativos.")] }),
+      // v2.2: não existe linha "ICT privada com fins lucrativos". A restrição a instituições com fins lucrativos é das IES.
+      eleg({ id: "capes11-g4", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "publica", estado: "permitido", forma: "direta",
+        evidencias: [ev("capes11-e4", "capes11-g4", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
+      eleg({ id: "capes11-g5", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "privada_sem_fins_lucrativos", estado: "permitido", forma: "direta",
+        evidencias: [ev("capes11-e5", "capes11-g5", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
+      eleg({ id: "capes11-g6", edital_id: "ex-capes-11", tipo_participante: "ies", papel: "executora", natureza: "privada_com_fins_lucrativos", estado: "proibido", forma: "proibida",
+        evidencias: [ev("capes11-e6", "capes11-g6", "capes11-edital", "3.2", "2", "Poderão ser executoras as IES públicas e as privadas sem fins lucrativos; IES com fins lucrativos não poderão ser executoras.")] }),
     ],
     propostas: [
       proposta({ id: "capes11-p1", edital_id: "ex-capes-11", campo: "hora_limite_sugerida", valor: "23h59", documento_id: "capes11-ret1", pagina: 1,
@@ -90,9 +95,10 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
         observacao: "A fonte declara CEST, mas em 10/11/2026 a Europa já está em CET: uma hora de incerteza." }),
       rodada({ id: "confap116-r2", edital_id: "ex-confap-116", ordem: 2, abertura: "2027-01-15T12:00:00Z", prazo_fim: "2027-04-06T13:00:00Z", data_oficial: "2027-04-06", hora_declarada: "15h", fuso_original: "CEST", prazo_estado: "confirmado" }),
     ],
-    elegibilidade: (["ies", "ict", "empresa"] as const).map(tipo => eleg({ id: `confap116-${tipo}`, edital_id: "ex-confap-116", tipo_participante: tipo, papel: "executora", natureza: "nao_informado", estado: "condicionado", forma: "condicionada",
+    // Nomenclatura estrangeira ("entities"): a ICT fica como proposta de natureza não definida, com o trecho original, para revisão humana.
+    elegibilidade: (["ies", "ict", "empresa"] as const).map(tipo => eleg({ id: `confap116-${tipo}`, edital_id: "ex-confap-116", tipo_participante: tipo, papel: "executora", natureza: tipo === "empresa" ? "privada_com_fins_lucrativos" : "nao_informado", estado: "condicionado", forma: "condicionada",
       condicao: "Consórcio com ao menos 3 parceiros financiados de 3 países, sendo 2 entidades independentes de Estados-Membros da UE.", territorio: "BR",
-      evidencias: [ev(`confap116-e-${tipo}`, `confap116-${tipo}`, "confap116-call", "4.2", "9", "Consortia must include at least three funded partners from three different countries, including two independent entities from EU Member States.")] })),
+      evidencias: [ev(`confap116-e-${tipo}`, `confap116-${tipo}`, "confap116-call", "4.2", "9", "Consortia must include at least three funded partners from three different countries, including two independent entities from EU Member States.")] }, tipo !== "ict")),
   },
   {
     ...base, id: "ex-cnpq-40", titulo: "Chamada de apoio a projetos de inovação", numero: "40", ano: 2026,
@@ -102,9 +108,9 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
     valor_total_reais: 20000000, valor_tipo: "estimado", valor_confirmado_em: null,
     documentos: [doc("cnpq40-chamada", "edital", "Chamada CNPq 40/2026")],
     rodadas: [rodada({ id: "cnpq40-r1", edital_id: "ex-cnpq-40", ordem: 1, abertura: "2026-12-01T12:00:00Z", prazo_fim: "2027-02-16T02:59:00Z", data_oficial: "2027-02-15", hora_declarada: "23h59", fuso_original: "horário de Brasília", prazo_estado: "confirmado" })],
-    elegibilidade: (["empresa", "ict", "organizacao_social"] as const).map(tipo => eleg({ id: `cnpq40-${tipo}`, edital_id: "ex-cnpq-40", tipo_participante: tipo, papel: "executora",
-      natureza: tipo === "empresa" ? "privada_com_fins_lucrativos" : "nao_informado", estado: "permitido", forma: "direta", territorio: "sem_exigencia",
-      evidencias: [ev(`cnpq40-e-${tipo}`, `cnpq40-${tipo}`, "cnpq40-chamada", "3.2", "3", "Poderão ser executoras empresas privadas, ICT e organizações sem fins lucrativos.")] })),
+    elegibilidade: ([["empresa", "privada_com_fins_lucrativos"], ["ict", "publica"], ["ict", "privada_sem_fins_lucrativos"], ["organizacao_social", "privada_sem_fins_lucrativos"]] as const).map(([tipo, natureza]) => eleg({
+      id: `cnpq40-${tipo}-${natureza}`, edital_id: "ex-cnpq-40", tipo_participante: tipo, papel: "executora", natureza, estado: "permitido", forma: "direta", territorio: "sem_exigencia",
+      evidencias: [ev(`cnpq40-e-${tipo}-${natureza}`, `cnpq40-${tipo}-${natureza}`, "cnpq40-chamada", "3.2", "3", "Poderão ser executoras empresas privadas, ICT e organizações sem fins lucrativos.")] })),
   },
   {
     ...base, id: "ex-finep-755", titulo: "Subvenção econômica para inovação em empresas", numero: "FINEP-755727", ano: 2026,
@@ -129,10 +135,10 @@ export const FICHAS_EXEMPLO: FichaV21[] = [
       evidencias: [ev("rj07-e1", "rj07-g1", "rj07-edital", "2.3", "2", "O proponente deve ter vínculo com instituição sediada no Estado do Rio de Janeiro.")] })],
   },
   {
-    ...base, id: "ex-antiga", titulo: "Ficha antiga, anterior ao contrato v2.1", numero: "18", ano: 2025,
+    ...base, id: "ex-antiga", titulo: "Ficha antiga, anterior ao contrato v2.2", numero: "18", ano: 2025,
     fonte: { slug: "cnpq", nome: "CNPq", esfera: "nacional", uf: null }, situacao: "em_julgamento", status_curadoria: "publicado",
     abrangencia: "nacional", restricao_ies: null, url_oficial: "https://exemplo.invalid/cnpq-18-2025",
-    resumo_tldr: "Ficha publicada antes da v2.1: sem classificações de elegibilidade e com rodada no formato antigo.", areas: ["Ciências da vida"],
+    resumo_tldr: "Ficha publicada antes da v2.2: sem classificações de elegibilidade e com rodada no formato antigo.", areas: ["Ciências da vida"],
     valor_total_reais: null, valor_tipo: null, valor_confirmado_em: null,
     documentos: [doc("cnpq18-chamada", "edital", "Chamada CNPq 18/2025")],
     rodadas: [rodada({ id: "cnpq18-r1", edital_id: "ex-antiga", ordem: 1, abertura: "2026-06-01T12:00:00Z", prazo_fim: "2026-09-01T02:59:00Z" })],

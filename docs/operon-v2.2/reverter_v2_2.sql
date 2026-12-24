@@ -1,5 +1,5 @@
 -- ============================================================================
--- REVERSÃO da migração v2.1 (REVISÃO 3: fases A, B e C) · sem perda de dados
+-- REVERSÃO da migração v2.2 (fases A, B e C) · sem perda de dados
 --
 -- Rodar no SQL Editor do Supabase, apenas com aprovação de Alessandro.
 -- Preserva TODO o dado pré-existente: só remove o que a migração criou.
@@ -7,7 +7,7 @@
 -- O que mudou em relação à reversão da revisão 2:
 --   [REV3-R1] Os backups iam para public.oe_bkp_*. Neste banco, tabela nova em public nasce
 --             legível e gravável por anon e authenticated e sem RLS: o backup ficaria
---             exposto pela API a qualquer visitante. Agora vai para o schema oe_backup_v2_1,
+--             exposto pela API a qualquer visitante. Agora vai para o schema oe_backup_v2_2,
 --             que a API não expõe, com todos os privilégios revogados.
 --   [REV3-R2] "create table if not exists ... as select" não copiava nada numa segunda
 --             reversão (a tabela já existia) e mesmo assim derrubava os dados. Agora cada
@@ -43,8 +43,8 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 1. Backup do dado novo, fora do alcance da API, um conjunto por reversão
 -- ---------------------------------------------------------------------------
-create schema if not exists oe_backup_v2_1;
-revoke all on schema oe_backup_v2_1 from public, anon, authenticated;
+create schema if not exists oe_backup_v2_2;
+revoke all on schema oe_backup_v2_2 from public, anon, authenticated;
 
 do $$
 declare
@@ -53,27 +53,27 @@ declare
 begin
   foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico'] loop
     if to_regclass('public.' || t) is not null then
-      execute format('create table oe_backup_v2_1.%I as select * from public.%I', t || '_' || v_sufixo, t);
-      execute format('select count(*) from oe_backup_v2_1.%I', t || '_' || v_sufixo) into n;
-      raise notice 'backup: oe_backup_v2_1.% (% linha(s))', t || '_' || v_sufixo, n;
+      execute format('create table oe_backup_v2_2.%I as select * from public.%I', t || '_' || v_sufixo, t);
+      execute format('select count(*) from oe_backup_v2_2.%I', t || '_' || v_sufixo) into n;
+      raise notice 'backup: oe_backup_v2_2.% (% linha(s))', t || '_' || v_sufixo, n;
     end if;
   end loop;
 
   if exists (select 1 from information_schema.columns
               where table_schema='public' and table_name='oe_rodada' and column_name='prazo_estado') then
     execute format(
-      'create table oe_backup_v2_1.%I as
+      'create table oe_backup_v2_2.%I as
          select id, edital_id, etapa, data_oficial, hora_declarada, fuso_original,
                 prazo_estado, rodada_id, valor_reais
            from public.oe_rodada
           where etapa is not null or data_oficial is not null or hora_declarada is not null
              or fuso_original is not null or prazo_estado is not null or valor_reais is not null',
       'oe_rodada_colunas_' || v_sufixo);
-    execute format('select count(*) from oe_backup_v2_1.%I', 'oe_rodada_colunas_' || v_sufixo) into n;
-    raise notice 'backup: oe_backup_v2_1.% (% linha(s))', 'oe_rodada_colunas_' || v_sufixo, n;
+    execute format('select count(*) from oe_backup_v2_2.%I', 'oe_rodada_colunas_' || v_sufixo) into n;
+    raise notice 'backup: oe_backup_v2_2.% (% linha(s))', 'oe_rodada_colunas_' || v_sufixo, n;
   end if;
 end $$;
-revoke all on all tables in schema oe_backup_v2_1 from public, anon, authenticated;
+revoke all on all tables in schema oe_backup_v2_2 from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 2. FASE B · bloqueio de publicação
@@ -210,7 +210,7 @@ union all
 select 'politicas do coletor', count(*)::text from pg_policies
  where schemaname='public' and 'operon_coletor' = any(roles)
 union all
-select 'backups guardados', count(*)::text from information_schema.tables where table_schema='oe_backup_v2_1'
+select 'backups guardados', count(*)::text from information_schema.tables where table_schema='oe_backup_v2_2'
 union all
 select 'vocabulario restricao_ies', pg_get_constraintdef(oid) from pg_constraint
  where conrelid='public.oe_edital'::regclass and conname='oe_edital_restricao_ies_check'

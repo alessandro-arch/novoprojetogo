@@ -1,5 +1,5 @@
 -- ============================================================================
--- Operon Fomento · Contrato v2.1 · REVISÃO 3 · FASE B · BLOQUEIO DE PUBLICAÇÃO NO BANCO
+-- Operon Fomento · Contrato v2.2 · FASE B · BLOQUEIO DE PUBLICAÇÃO NO BANCO
 --
 -- NÃO EXECUTAR sem aprovação de Alessandro, e SOMENTE DEPOIS de:
 --   1) a FASE A estar aplicada; e
@@ -51,6 +51,14 @@ begin
    where edital_id = _edital_id and status = 'proposto';
   if n > 0 then
     v := array_append(v, format('%s classificacao(oes) de elegibilidade ainda nao revisada(s) pela curadoria', n));
+  end if;
+
+  -- [V2.2-02] ICT com natureza desconhecida é pendência nomeada, não só "não revisada"
+  select count(*) into n from public.oe_elegibilidade
+   where edital_id = _edital_id and tipo_participante = 'ict'
+     and natureza not in ('publica','privada_sem_fins_lucrativos');
+  if n > 0 then
+    v := array_append(v, format('%s classificacao(oes) de ICT com natureza desconhecida: defina publica ou privada sem fins lucrativos (Lei 10.973/2004, art. 2, V)', n));
   end if;
 
   select count(*) into n from public.oe_extracao

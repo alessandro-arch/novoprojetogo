@@ -1,5 +1,5 @@
-// Contrato de Dados v2.1 do Operon: regras puras, sem acesso ao banco.
-// Os nomes dos campos são os do contrato e de migracao_v2_1_rev3.sql; não renomear.
+// Contrato de Dados v2.2 do Operon (substitui a v2.1): regras puras, sem acesso ao banco.
+// Os nomes dos campos são os do contrato e de docs/operon-v2.2/migracao_v2_2_fase_a.sql; não renomear.
 
 export type TipoParticipante = "ies" | "ict" | "empresa" | "pesquisador" | "organizacao_social" | "orgao_publico" | "outra";
 export type Papel = "proponente" | "executora" | "coexecutora" | "parceira" | "beneficiaria";
@@ -79,6 +79,40 @@ export const ROTULO_RESTRICAO: Record<string, string> = {
 };
 export const CAMPO_PUBLICADO: Record<string, string> = { restricao_ies_sugerida: "restricao_ies", hora_limite_sugerida: "hora_declarada" };
 
+// ---------------------------------------------------------------- tipo × natureza (v2.2)
+
+export const BASE_LEGAL_ICT = "Lei nº 10.973/2004, art. 2º, V";
+/** Naturezas que cada tipo admite. Tipo, natureza e papel são dimensões independentes. */
+export const NATUREZAS_POR_TIPO: Partial<Record<TipoParticipante, Natureza[]>> = {
+  ies: ["publica", "privada_sem_fins_lucrativos", "privada_com_fins_lucrativos"],
+  ict: ["publica", "privada_sem_fins_lucrativos"],
+  empresa: ["privada_com_fins_lucrativos"],
+};
+const NATUREZAS_INSTITUCIONAIS: Natureza[] = ["publica", "privada_sem_fins_lucrativos", "privada_com_fins_lucrativos"];
+/** Opções de natureza que o filtro público oferece para o tipo escolhido. */
+export const naturezasDoFiltro = (tipo: TipoParticipante | "todos"): Natureza[] =>
+  tipo === "pesquisador" ? [] : tipo === "todos" ? NATUREZAS_INSTITUCIONAIS : NATUREZAS_POR_TIPO[tipo] ?? NATUREZAS_INSTITUCIONAIS;
+
+export type ProblemaCombinacao = { codigo: "combinacao_invalida" | "natureza_desconhecida" | "natureza_fora_do_padrao"; texto: string };
+/**
+ * ICT privada com fins lucrativos não existe na lei: não é categoria válida nem vedação do edital.
+ * ICT de natureza desconhecida é pendência. Empresa é privada com fins lucrativos salvo definição expressa.
+ */
+export function problemaCombinacao(tipo: TipoParticipante, natureza: Natureza): ProblemaCombinacao | null {
+  if (tipo === "ict" && natureza === "privada_com_fins_lucrativos")
+    return { codigo: "combinacao_invalida", texto: `ICT não pode ser privada com fins lucrativos (${BASE_LEGAL_ICT}): ICT é entidade pública ou privada sem fins lucrativos. Se o documento trata de empresa, classifique como Empresa.` };
+  if (tipo === "ict" && !NATUREZAS_POR_TIPO.ict!.includes(natureza))
+    return { codigo: "natureza_desconhecida", texto: "Natureza da ICT não definida: pendência de revisão. Classifique como pública ou privada sem fins lucrativos, conforme o documento, antes de confirmar." };
+  if (tipo === "empresa" && natureza !== "privada_com_fins_lucrativos")
+    return { codigo: "natureza_fora_do_padrao", texto: "Empresa é privada com fins lucrativos por padrão. Outra natureza exige definição expressa no documento e revisão humana." };
+  return null;
+}
+/** Linha que não pode sustentar nenhuma resposta ao público. */
+export const semValor = (l: Pick<Elegibilidade, "tipo_participante" | "natureza">) => {
+  const p = problemaCombinacao(l.tipo_participante, l.natureza);
+  return p?.codigo === "combinacao_invalida" || p?.codigo === "natureza_desconhecida";
+};
+
 const FUSO_BR = "America/Sao_Paulo";
 const instante = (v: string | null | undefined) => { const t = v ? new Date(v).getTime() : NaN; return Number.isNaN(t) ? null : t; };
 const dataBr = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { timeZone: FUSO_BR, day: "2-digit", month: "2-digit", year: "numeric" });
@@ -115,16 +149,18 @@ export function linkEvidencia(e: Pick<Evidencia, "documento_id" | "url" | "pagin
   return pagina && !base.includes("#") ? `${base}#page=${pagina}` : base;
 }
 
-export type RespostaPerfil = "permitido" | "condicionado" | "proibido" | "em_esclarecimento" | "sem_informacao";
+export type RespostaPerfil = "permitido" | "condicionado" | "proibido" | "em_esclarecimento" | "sem_informacao" | "combinacao_invalida";
 export interface PerfilParticipante { tipo: TipoParticipante; natureza?: Natureza | null; papel?: Papel | null }
 const GENERICA: Natureza[] = ["nao_informado", "nao_aplicavel"];
 
 /**
  * O que a curadoria CONFIRMOU para um perfil. Propostas não contam.
  * "Edital não informa" e "análise pendente" nunca viram permissão.
+ * Só contam linhas do MESMO tipo: empresa aceita não autoriza IES, e vice-versa.
  */
 export function respostaParaPerfil(ficha: Pick<FichaV21, "elegibilidade">, perfil: PerfilParticipante): RespostaPerfil {
-  const base = ficha.elegibilidade.filter(l => l.status === "confirmado" && l.tipo_participante === perfil.tipo
+  if (perfil.natureza && problemaCombinacao(perfil.tipo, perfil.natureza)?.codigo === "combinacao_invalida") return "combinacao_invalida";
+  const base = ficha.elegibilidade.filter(l => l.status === "confirmado" && !semValor(l) && l.tipo_participante === perfil.tipo
     && (!perfil.papel || l.papel === perfil.papel));
   const porPapel = new Map<Papel, Elegibilidade[]>();
   base.forEach(l => porPapel.set(l.papel, [...(porPapel.get(l.papel) ?? []), l]));
@@ -145,9 +181,9 @@ export function respostaParaPerfil(ficha: Pick<FichaV21, "elegibilidade">, perfi
   return ordem.find(r => respostas.includes(r)) ?? "sem_informacao";
 }
 
-/** Destaque público de restrição a instituições com fins lucrativos, sem tratar lacuna como autorização. */
+/** Destaque público de restrição a IES com fins lucrativos, sem tratar lacuna como autorização. Regras para empresas não contam aqui. */
 export function avisoFinsLucrativos(ficha: Pick<FichaV21, "elegibilidade" | "restricao_ies">): { tom: "restricao" | "esclarecimento"; texto: string } | null {
-  const linhas = ficha.elegibilidade.filter(l => l.status === "confirmado" && l.natureza === "privada_com_fins_lucrativos");
+  const linhas = ficha.elegibilidade.filter(l => l.status === "confirmado" && l.tipo_participante === "ies" && l.natureza === "privada_com_fins_lucrativos");
   if (ficha.restricao_ies === "pendente_conflito" || linhas.some(l => l.estado === "conflito_documental"))
     return { tom: "esclarecimento", texto: "Participação de instituições com fins lucrativos em esclarecimento: os documentos oficiais divergem." };
   if (ficha.restricao_ies === "exclui_privadas_com_fins_lucrativos" || ficha.restricao_ies === "somente_publicas" || linhas.some(l => l.estado === "proibido"))
@@ -274,6 +310,11 @@ export function pendenciasPublicacao(ficha: Pick<FichaV21, "restricao_ies" | "el
   const conflitos = ficha.elegibilidade.filter(l => l.estado === "conflito_documental").length;
   const propostas = ficha.elegibilidade.filter(l => l.status === "proposto").length;
   const sugestoes = ficha.propostas.filter(x => x.campo === "restricao_ies_sugerida" && x.status === "pendente").length;
+  const problemas = ficha.elegibilidade.map(l => problemaCombinacao(l.tipo_participante, l.natureza)?.codigo);
+  const invalidas = problemas.filter(c => c === "combinacao_invalida").length;
+  const ictSemNatureza = problemas.filter(c => c === "natureza_desconhecida").length;
+  if (invalidas) p.push({ codigo: "combinacao_invalida", texto: `${invalidas} classificação(ões) de ICT privada com fins lucrativos: combinação inexistente na lei (${BASE_LEGAL_ICT}). Reclassifique, mantendo a evidência original.` });
+  if (ictSemNatureza) p.push({ codigo: "ict_natureza_desconhecida", texto: `${ictSemNatureza} classificação(ões) de ICT com natureza não definida: informe pública ou privada sem fins lucrativos.` });
   if (ficha.restricao_ies === "pendente_conflito") p.push({ codigo: "restricao_em_conflito", texto: "Restrição para IES em conflito entre documentos oficiais." });
   if (conflitos) p.push({ codigo: "conflito_documental", texto: `${conflitos} classificação(ões) de elegibilidade com conflito documental aberto.` });
   if (propostas) p.push({ codigo: "elegibilidade_nao_revisada", texto: `${propostas} classificação(ões) de elegibilidade ainda não revisada(s).` });
@@ -334,6 +375,9 @@ export function confirmarElegibilidade(ficha: FichaV21, id: string, curador: str
   const linha = ficha.elegibilidade.find(l => l.id === id);
   if (!linha) throw new Error("Classificação não encontrada.");
   if (!curador.trim()) throw new Error("Confirmação exige um curador identificado.");
+  const problema = problemaCombinacao(linha.tipo_participante, linha.natureza);
+  if (problema && problema.codigo !== "natureza_fora_do_padrao") throw new Error(problema.texto);
+  if (problema && !linha.evidencias.length) throw new Error(problema.texto);
   if (["permitido", "proibido", "condicionado"].includes(linha.estado) && !linha.evidencias.length)
     throw new Error("Sem evidência oficial não há o que confirmar.");
   if (linha.estado === "conflito_documental" && evidenciasDivergentes(linha).length < 2)
@@ -358,7 +402,10 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
  * Só publicados. Com perfil escolhido, entram apenas chamadas em que a curadoria confirmou "permitido"
  * (e "condicionado", se pedido). As demais vão para "semInformacao": aparecem contadas, nunca como elegíveis.
  */
-export function filtrarCatalogo(fichas: FichaV21[], f: FiltrosCatalogo, agora = Date.now()): { lista: FichaV21[]; semInformacao: FichaV21[] } {
+export function filtrarCatalogo(fichas: FichaV21[], f: FiltrosCatalogo, agora = Date.now()): { lista: FichaV21[]; semInformacao: FichaV21[]; aviso: string | null } {
+  // perfil que a lei não admite: não é "sem resultado", é uma pergunta inválida
+  const invalido = f.tipo !== "todos" && f.natureza !== "todas" ? problemaCombinacao(f.tipo, f.natureza) : null;
+  if (invalido?.codigo === "combinacao_invalida") return { lista: [], semInformacao: [], aviso: invalido.texto };
   const busca = semAcento(f.busca.trim());
   const base = fichas.filter(e => e.status_curadoria === "publicado"
     && (f.visao === "es" ? aceitaUf(e, "ES") : ufsExigidas(e) == null)
@@ -367,18 +414,19 @@ export function filtrarCatalogo(fichas: FichaV21[], f: FiltrosCatalogo, agora = 
     && (!busca || semAcento([e.titulo, e.numero, e.fonte.nome, ...e.areas].join(" ")).includes(busca)));
   const ordenar = (l: FichaV21[]) => f.visao === "es"
     ? [...l].sort((a, b) => Number(b.fonte.slug === "fapes") - Number(a.fonte.slug === "fapes")) : l;
-  if (f.tipo === "todos") return { lista: ordenar(base), semInformacao: [] };
+  if (f.tipo === "todos") return { lista: ordenar(base), semInformacao: [], aviso: null };
   const perfil: PerfilParticipante = { tipo: f.tipo, natureza: f.natureza === "todas" ? null : f.natureza, papel: f.papel === "todos" ? null : f.papel };
   const aceitas: RespostaPerfil[] = f.incluirCondicionadas ? ["permitido", "condicionado"] : ["permitido"];
   return {
     lista: ordenar(base.filter(e => aceitas.includes(respostaParaPerfil(e, perfil)))),
     semInformacao: base.filter(e => ["sem_informacao", "em_esclarecimento"].includes(respostaParaPerfil(e, perfil))),
+    aviso: null,
   };
 }
 
 /** Público elegível confirmado, em poucas palavras, para o cartão. */
 export function publicoElegivel(ficha: Pick<FichaV21, "elegibilidade">): string[] {
-  const tipos = [...new Set(ficha.elegibilidade.filter(l => l.status === "confirmado").map(l => l.tipo_participante))];
+  const tipos = [...new Set(ficha.elegibilidade.filter(l => l.status === "confirmado" && !semValor(l)).map(l => l.tipo_participante))];
   return tipos.flatMap(tipo => {
     const r = respostaParaPerfil(ficha, { tipo });
     return r === "permitido" ? [ROTULO_TIPO[tipo]] : r === "condicionado" ? [`${ROTULO_TIPO[tipo]} (sob condição)`] : [];
