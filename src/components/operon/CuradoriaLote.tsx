@@ -19,12 +19,15 @@ import { oe, fmtData, rodadaVigente, SITUACOES, StatusCuradoriaBadge, semNumero,
 import { CAMPOS_LIDOS, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
 import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
 import { acompanhamentoConfirmado } from "@/lib/operon-curadoria-state";
+import { MSG_PREVIA_ISOLADA, previaIsolada } from "@/lib/operon-previa-isolada";
+import { DOSSIE } from "@/lib/operon-proximo-lote";
+import ProximoLotePrevia from "@/components/operon/ProximoLotePrevia";
 import {
   filaDoLote, marcacoesDoLote, NA_FILA, PAPEL_FONTE, payloadArquivamento, payloadPublicacao, podeArquivarEmLote, podePublicarEmLote, principalDoPar, ressalvasDoLote,
   ROTULO_GRUPO, ROTULO_ORIGEM, ROTULO_TEMA, type AnaliseLote, type DecisoesPares, type GrupoFila,
 } from "@/lib/operon-curadoria-lote";
 
-type Aba = GrupoFila | "duplicidades";
+type Aba = GrupoFila | "duplicidades" | "proximo";
 const GRUPOS: GrupoFila[] = ["abertos", "julgamento", "encerrados", "pendencias"];
 const COLUNAS = "id, edital_id, campo, valor, trecho_origem, url_origem, documento_id, pagina, confianca, status, revisado_por, revisado_em, created_at";
 const CAMPOS_LOTE = [...CAMPOS_LIDOS, "valor_total"];
@@ -92,7 +95,7 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
     },
   });
 
-  const grupo = aba === "duplicidades" ? [] : fila.grupos[aba];
+  const grupo = aba === "duplicidades" || aba === "proximo" ? [] : fila.grupos[aba];
   const publica = aba === "abertos" || aba === "julgamento";
   const elegiveis = grupo.filter(a => publica ? podePublicarEmLote(a) : podeArquivarEmLote(a));
   const pendentes = naFila.filter(e => !acompanhamentoConfirmado(e));
@@ -102,7 +105,8 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
   const todos = elegiveis.length > 0 && selecionados.length === elegiveis.length;
   const ressalvas = (a: AnaliseLote) => ressalvasDoLote(a, manter[a.edital.id] ?? []);
   const faltaAceite = selecionados.filter(a => ressalvas(a).length > 0 && !aceites.includes(a.edital.id)).length;
-  const travado = bloqueado || simulando;
+  const previa = previaIsolada();
+  const travado = bloqueado || simulando || previa;
 
   const mut = useMutation({
     mutationFn: async (acao: "publicar" | "arquivar"): Promise<Resultado> => {
@@ -217,12 +221,14 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
               <TabsList aria-label="Grupos da curadoria em bloco" className="h-auto flex flex-wrap justify-start gap-1">
                 {GRUPOS.map(g => <TabsTrigger key={g} value={g} className="min-h-11">{ROTULO_GRUPO[g]} <span className="ml-2 tabular-nums">{fila.grupos[g].length}</span></TabsTrigger>)}
                 <TabsTrigger value="duplicidades" className="min-h-11">Oportunidades únicas <span className="ml-2 tabular-nums">{fila.pares.length}</span></TabsTrigger>
+                <TabsTrigger value="proximo" className="min-h-11">Próximo lote (prévia) <span className="ml-2 tabular-nums">{DOSSIE.length}</span></TabsTrigger>
               </TabsList>
             </Tabs>
             {simulando && <p className="text-sm text-muted-foreground">Em "Ver como", a fila é somente leitura.</p>}
+            {previa && <p data-testid="aviso-previa" className="text-sm text-muted-foreground">{MSG_PREVIA_ISOLADA} Os botões de publicar e arquivar ficam desativados.</p>}
             {bloqueado && !simulando && <p className="text-sm text-muted-foreground">Salve ou descarte as alterações da ficha aberta antes de usar o lote.</p>}
 
-            {aba === "duplicidades" ? (
+            {aba === "proximo" ? <ProximoLotePrevia editais={editais} linhasPorEdital={linhasPorEdital} onAbrir={onAbrir} /> : aba === "duplicidades" ? (
               fila.pares.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade com registro nas duas fontes (FAPES e CONFAP) na fila.</p> : (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">Cada par abaixo é tratado como uma única oportunidade: uma ficha é publicada e a outra fonte fica vinculada como complementar, sem publicação separada. Nenhuma fonte é descartada e os documentos e requisitos de cada uma continuam nos seus registros. Os ajustes valem para esta sessão de trabalho e não são gravados.</p>

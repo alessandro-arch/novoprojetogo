@@ -285,7 +285,7 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
   it("abre com os quatro grupos e as duplicidades, sem gravar nada", async () => {
     await montar();
     const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
-    expect(abas).toEqual(["Abertos prontos 8", "Acompanhamento de resultados 11", "Encerrados 0", "Pendências críticas 16", "Oportunidades únicas 6"]);
+    expect(abas).toEqual(["Abertos prontos 8", "Acompanhamento de resultados 11", "Encerrados 0", "Pendências críticas 16", "Oportunidades únicas 6", "Próximo lote (prévia) 11"]);
     expect(host.querySelector('[data-testid="lote-resumo"]')?.textContent).toMatch(/Novas oportunidades: 8 prontas e 16 com pendência\. Acompanhamento de resultados: 11, fora da fila de novas oportunidades\. Fontes complementares de oportunidades únicas: 1, sem publicação separada\./);
     expect(host.textContent).toMatch(/31 oportunidades restantes na fila de curadoria/);
     expect(mocks.writes).toEqual([]);

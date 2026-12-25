@@ -1,4 +1,5 @@
 import { simulando } from "@/lib/view-as";
+import { gravacaoOperon, MSG_PREVIA_ISOLADA, previaIsolada } from "@/lib/operon-previa-isolada";
 
 /**
  * Durante o "Ver como", nenhuma gravação chega ao banco.
@@ -29,10 +30,14 @@ export function instalarGuardaGravacao(base: string = import.meta.env.VITE_SUPAB
   g.__viewAsGuard = true;
   const original = g.fetch.bind(g);
   g.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    if (simulando()) {
+    const previa = previaIsolada();
+    if (simulando() || previa) {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-      if (gravacaoBloqueada(url, method, base)) {
+      // Prévia isolada: o backend é o mesmo da produção, então nenhuma gravação do Operon sai deste endereço.
+      if (previa && gravacaoOperon(url, method, base, RPCS_LEITURA))
+        return Promise.resolve(new Response(JSON.stringify({ message: MSG_PREVIA_ISOLADA, code: "previa_isolada" }), { status: 403, headers: { "Content-Type": "application/json" } }));
+      if (simulando() && gravacaoBloqueada(url, method, base)) {
         try { window.dispatchEvent(new CustomEvent(EVENTO_BLOQUEIO)); } catch { /* sem janela */ }
         return Promise.resolve(new Response(JSON.stringify({ message: MSG_MODO_VISUALIZACAO, code: "modo_visualizacao" }), { status: 403, headers: { "Content-Type": "application/json" } }));
       }
