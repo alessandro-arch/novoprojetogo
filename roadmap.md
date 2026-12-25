@@ -63,3 +63,6 @@
 - [ ] Operon ficha com propostas: validação visual pela conta real de curador e chamada real da IA. Bloqueio: Supabase externo sem sessão autenticada para teste automatizado; aguarda Alessandro na prévia.
 - [x] Operon: propostas reais do Hermes para os sete CNPq consultadas em 25/12/2026; TL;DR, requisitos, matriz e contrapartida presentes. Abrangência ausente em seis e sem evidência explícita em 35/2026; são pendências documentais, não impeditivos de leitura da prévia.
 - [x] Operon validação final CNPq: texto/JSON real, uso de todas as válidas só em tela, evidências/histórico e alertas semânticos; sete editais conferidos em computador/celular com cópia recém-consultada dos registros reais e sessão de teste interceptada. 372 testes passaram; sem IA, gravação, migração ou publicação. Validação com conta real permanece aguardando Alessandro.
+
+- [x] Operon curadoria (tela atual): propostas superadas fora da seleção corrente, sucessora válida priorizada, só texto legível, histórico separado e bloqueio de conteúdo inválido, para todas as fontes e campos; 380 testes passaram e CNPq 22/2026 conferido em computador e celular com os registros reais e sessão de teste interceptada. Sem schema, dados, permissões ou publicação.
+- [ ] Operon curadoria: publicar a correção das superadas. Bloqueio: aguarda autorização de Alessandro.

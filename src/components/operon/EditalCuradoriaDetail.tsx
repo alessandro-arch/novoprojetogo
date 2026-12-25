@@ -28,6 +28,7 @@ import OperonIASugestao from "@/components/operon/OperonIASugestao";
 import OperonIARodadas from "@/components/operon/OperonIARodadas";
 import ValorCuradoria from "@/components/operon/ValorCuradoria";
 import { confirmacaoAoPublicar, type EntradaValor } from "@/lib/operon-valores";
+import { extracoesDaCuradoria, superadaNoJson, textoLegivel } from "@/lib/operon-ficha-propostas";
 
 type Campo = "objetivo" | "recursos" | "quem_pode" | "requisitos_ies" | "contrapartida" | "areas";
 const CAMPOS: { key: Campo; label: string }[] = [
@@ -157,9 +158,8 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
   const extQ = useLista<Extracao>("oe-extracoes", edital.id, "oe_extracao", "created_at", false,
     (q) => q.in("campo", CAMPOS.map((c) => c.key)));
 
-  // Extração mais recente por campo (lista vem em created_at desc)
-  const extPorCampo: Record<string, Extracao> = {};
-  (extQ.data ?? []).forEach((x) => { if (!extPorCampo[x.campo]) extPorCampo[x.campo] = x; });
+  // Proposta corrente por campo: superadas e rejeitadas ficam só no histórico, e JSON nunca chega à ficha.
+  const extPorCampo = extracoesDaCuradoria(extQ.data ?? []);
 
   const norm = (s: string | null | undefined) => (s ?? "").trim();
   const payloadCampos = (agora = new Date().toISOString()) => ({
@@ -201,12 +201,14 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
       let falhas = 0;
       if (acao === "publicar" || acao === "salvar_publicado") {
         for (const x of extQ.data ?? []) {
+          // Histórico superado e conteúdo ilegível não são revisados como proposta corrente.
+          if (superadaNoJson(x) || textoLegivel(x.valor) === null) continue;
           const final = x.campo === "areas"
             ? form.areas.split(",").map((s) => s.trim()).filter(Boolean).join(",")
             : norm(form[x.campo as Campo]);
           const extraido = x.campo === "areas"
             ? (x.valor ?? "").split(",").map((s) => s.trim()).filter(Boolean).join(",")
-            : norm(x.valor);
+            : norm(textoLegivel(x.valor));
           try {
           const { error: e2 } = await oe.from("oe_extracao").update({
             status: final === extraido ? "aprovado" : "editado", revisado_por: user?.id, revisado_em: agora,
@@ -313,14 +315,31 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
                 <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2 text-sm text-muted-foreground">
                   {extQ.isLoading ? <Skeleton className="h-16 w-full" /> : !x ? <p>Sem valor extraído.</p> : (
                     <>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium">Valor extraído</span>
-                        {x.confianca && CONF[x.confianca] && <Badge variant={CONF[x.confianca].variant}>{CONF[x.confianca].label}</Badge>}
-                      </div>
-                      <p className="whitespace-pre-wrap">{x.valor || "-"}</p>
-                      {x.trecho_origem && <p className="text-xs italic border-l-2 border-border pl-2 whitespace-pre-wrap">"{x.trecho_origem}"</p>}
-                      <Button type="button" variant="outline" size="sm" disabled={!x.valor}
-                        onClick={() => setForm({ ...form, [key]: x.valor ?? "" })}>Usar valor extraído</Button>
+                      {x.corrente ? <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium">Valor extraído</span>
+                          {x.corrente.confianca && CONF[x.corrente.confianca] && <Badge variant={CONF[x.corrente.confianca].variant}>{CONF[x.corrente.confianca].label}</Badge>}
+                        </div>
+                        {x.texto && <p className="whitespace-pre-wrap break-words">{x.texto}</p>}
+                        {x.motivo && <p className="text-xs text-destructive">{x.motivo}</p>}
+                        {x.trecho && <p className="text-xs italic border-l-2 border-border pl-2 whitespace-pre-wrap break-words">"{x.trecho}"</p>}
+                        <Button type="button" variant="outline" size="sm" disabled={!x.aplicavel}
+                          onClick={() => { if (x.aplicavel) setForm({ ...form, [key]: x.texto }); }}>Usar valor extraído</Button>
+                      </> : <p>{x.motivo}</p>}
+                      {x.historico.length > 0 && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer py-2 font-medium">Histórico ({x.historico.length})</summary>
+                          <ul className="mt-1 space-y-2">
+                            {x.historico.map((h) => (
+                              <li key={h.linha.id} className="border-l-2 border-border pl-2 space-y-0.5">
+                                <p className="font-medium">{h.motivo} · {fmtData(h.linha.created_at)}</p>
+                                <p className="whitespace-pre-wrap break-words">{h.texto || "Conteúdo sem texto legível."}</p>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-2">Registros de histórico servem só para consulta e não podem ser aplicados à ficha.</p>
+                        </details>
+                      )}
                     </>
                   )}
                 </div>

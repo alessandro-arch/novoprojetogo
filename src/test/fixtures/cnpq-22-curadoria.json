@@ -1,0 +1,92 @@
+[
+ {
+  "id": "b1aaf9e9-e7b9-4260-aa56-c4f0f960eeda",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "contrapartida",
+  "valor": "{\"campo\": \"contrapartida\", \"conteudo\": \"b) despesas de rotina, como contas de luz, água e telefone, entendidas como despesas de contrapartida obrigatória da...\", \"superado\": true, \"sucessora_id\": \"bbc5ed76-9748-4ef5-89c9-958713b95f89\", \"motivo_superacao\": \"duplicata do mesmo campo; preservada como histórico\", \"valido_contrato_v2_2\": true}",
+  "trecho_origem": "b) despesas de rotina, como contas de luz, água e telefone, entendidas como despesas de contrapartida obrigatória da instituição de execução do projeto; - c) despesas de correios e reprografia...",
+  "confianca": "media",
+  "status": "pendente",
+  "created_at": "2026-12-18T11:06:27.413743+00:00"
+ },
+ {
+  "id": "bbc5ed76-9748-4ef5-89c9-958713b95f89",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "contrapartida",
+  "valor": "b) despesas de rotina, como contas de luz, água e telefone, entendidas como despesas de contrapartida obrigatória da...",
+  "trecho_origem": "b) despesas de rotina, como contas de luz, água e telefone, entendidas como despesas de contrapartida obrigatória da instituição de execução do projeto; - c) despesas de correios e reprografia...",
+  "confianca": "media",
+  "status": "pendente",
+  "created_at": "2026-12-15T11:06:27.031131+00:00"
+ },
+ {
+  "id": "7907f476-6e41-4485-be7b-4a85d16d2332",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "objetivo",
+  "valor": "Apoiar projetos que visem contribuir significativamente para o desenvolvimento científico e tecnológico do País por.",
+  "trecho_origem": "Apoiar projetos que visem contribuir significativamente para o desenvolvimento científico e tecnológico do País por.",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-18T11:06:26.359762+00:00"
+ },
+ {
+  "id": "595686e6-d937-41c7-a812-3b574dfe7e54",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "objetivo",
+  "valor": "{\"campo\": \"objetivo\", \"conteudo\": \"{\\\"texto\\\": \\\"Apoiar projetos que visem contribuir significativamente para o desenvolvimento científico e tecnológico do País por...\\\", \\\"superado\\\": true, \\\"sucessora_id\\\": \\\"7907f476-6e41-4485-be7b-4a85d16d2332\\\", \\\"motivo_superacao\\\": \\\"duplicata do mesmo campo; preservada como histórico\\\"}.\", \"superado\": true, \"sucessora_id\": null, \"motivo_superacao\": \"duplicata do mesmo campo\", \"valido_contrato_v2_2\": true}",
+  "trecho_origem": "{\"texto\": \"Apoiar projetos que visem contribuir significativamente para o desenvolvimento científico e tecnológico do País por...\", \"superado\": true, \"sucessora_id\": \"7907f476-6e41-4485-be7b-4a85d16d2",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-15T11:06:24.869995+00:00"
+ },
+ {
+  "id": "2d1d4275-1e8b-4ebe-9b66-df695fe29e93",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "quem_pode",
+  "valor": "{\"campo\": \"quem_pode\", \"conteudo\": \"{\\\"texto\\\": \\\"3.2.1 - O responsável pela apresentação da proposta deverá, obrigatoriamente: - a) ter seu currículo cadastrado na...\\\", \\\"superado\\\": true, \\\"sucessora_id\\\": \\\"ad69b580-6a1b-4c9a-ba1f-0a6e1c352d76\\\", \\\"motivo_superacao\\\": \\\"duplicata do mesmo campo; preservada como histórico\\\"}.\", \"superado\": true, \"sucessora_id\": null, \"motivo_superacao\": \"duplicata do mesmo campo\", \"valido_contrato_v2_2\": true}",
+  "trecho_origem": "{\"texto\": \"3.2.1 - O responsável pela apresentação da proposta deverá, obrigatoriamente: - a) ter seu currículo cadastrado na...\", \"superado\": true, \"sucessora_id\": \"ad69b580-6a1b-4c9a-ba1f-0a6e1c352d",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-18T11:06:26.87067+00:00"
+ },
+ {
+  "id": "ad69b580-6a1b-4c9a-ba1f-0a6e1c352d76",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "quem_pode",
+  "valor": "3.2.1 - O responsável pela apresentação da proposta deverá, obrigatoriamente: - a) ter seu currículo cadastrado na.",
+  "trecho_origem": "3.2.1 - O responsável pela apresentação da proposta deverá, obrigatoriamente: - a) ter seu currículo cadastrado na.",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-15T11:06:26.152503+00:00"
+ },
+ {
+  "id": "2813c83b-066e-494c-9c7e-814d561ac2e3",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "recursos",
+  "valor": "{\"campo\": \"recursos\", \"conteudo\": \"R$ 1.000.000,00\", \"superado\": true, \"sucessora_id\": \"8af92265-e3e8-48ec-af17-d9e8920d1c4e\", \"motivo_superacao\": \"duplicata do mesmo campo; preservada como histórico\", \"valido_contrato_v2_2\": true}",
+  "trecho_origem": "4.1 - As propostas aprovadas serão financiadas com recursos no valor global de R$ 1.000.000,00 (um milhão de reais), oriundos do orçamento do Ministério da Igualdade Racial, a serem liberados de...",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-18T11:06:27.960163+00:00"
+ },
+ {
+  "id": "8af92265-e3e8-48ec-af17-d9e8920d1c4e",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "recursos",
+  "valor": "R$ 1.000.000,00",
+  "trecho_origem": "4.1 - As propostas aprovadas serão financiadas com recursos no valor global de R$ 1.000.000,00 (um milhão de reais), oriundos do orçamento do Ministério da Igualdade Racial, a serem liberados de...",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-15T11:06:27.548371+00:00"
+ },
+ {
+  "id": "743263d1-7947-4aae-952b-8ab46687623d",
+  "edital_id": "6de17e19-14a8-47c0-b969-3cbe31053b5e",
+  "campo": "requisitos_ies",
+  "valor": "A instituição de execução do projeto deverá estar cadastrada no Diretório de Instituições do CNPq e ser ICT, empresa pública ou organização da sociedade civil sem fins lucrativos. O responsável pela proposta deve ter vínculo institucional com a instituição de execução.",
+  "trecho_origem": "A instituição de execução do projeto deverá estar cadastrada no Diretório de Instituições do CNPq e ser ICT, empresa pública ou organização da sociedade civil sem fins lucrativos. O responsável pela p",
+  "confianca": "alta",
+  "status": "pendente",
+  "created_at": "2026-12-25T03:21:29.621621+00:00"
+ }
+]

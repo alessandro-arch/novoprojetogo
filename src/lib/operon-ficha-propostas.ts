@@ -72,27 +72,108 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export const cortado = (v: string | null | undefined) => /(\.\.\.|…)$/.test(limpo(v));
 const vazioOuCortado = (v: string | null | undefined) => !limpo(v) || cortado(v);
 const instante = (v: string | null) => { const t = Date.parse(v ?? ""); return Number.isNaN(t) ? 0 : t; };
-export function superadaNoJson(l: LinhaFicha) {
+export function superadaNoJson(l: { valor: string | null }) {
   if (!limpo(l.valor).startsWith("{")) return false;
   try { return (JSON.parse(l.valor!) as { superado?: unknown })?.superado === true; } catch { return false; }
+}
+/** Ids apontados como sucessora por registros superados, inclusive dentro de JSON aninhado em texto. */
+function sucessorasDe(superadas: { valor: string | null }[]) {
+  const ids = new Set<string>();
+  for (const l of superadas) for (const m of (l.valor ?? "").matchAll(/sucessora_id[\\"]*\s*:\s*[\\"]*([0-9a-f]{8}-[0-9a-f-]{27})/gi)) ids.add(m[1].toLowerCase());
+  return ids;
+}
+/** Entre candidatas ao mesmo campo, vale a sucessora indicada pelo histórico; sem indicação, a mais recente. */
+function escolherCorrente<T extends { id: string; created_at: string | null }>(candidatas: T[], sucessoras: Set<string>): T | null {
+  const ordenadas = [...candidatas].sort((a, b) => instante(b.created_at) - instante(a.created_at));
+  return ordenadas.find(l => sucessoras.has(l.id.toLowerCase())) ?? ordenadas[0] ?? null;
 }
 
 /**
  * Revisão corrente: rejeitadas saem; marcadas como superadas no JSON ficam só no histórico; em campo de valor único,
- * vale a proposta mais recente e as anteriores viram histórico. Classificações e contrapartidas estruturadas são várias por edital.
+ * vale a sucessora indicada (ou a proposta mais recente) e as demais viram histórico. Classificações e contrapartidas estruturadas são várias por edital.
  */
 export function separarVigentes(linhas: LinhaFicha[]) {
   const vigentes: LinhaFicha[] = [], superadas: LinhaFicha[] = [];
-  const vistos = new Set<string>();
+  const grupos = new Map<string, LinhaFicha[]>();
   for (const l of [...linhas].sort((a, b) => instante(b.created_at) - instante(a.created_at))) {
     if (l.status === "descartado") continue;
     const def = defCampo(l.campo);
     if (superadaNoJson(l)) { superadas.push(l); continue; }
     if (def.papel === "estruturado" || def.papel === "resumo_coletor") { vigentes.push(l); continue; }
     const chave = def.destino ?? l.campo;
-    if (vistos.has(chave)) superadas.push(l); else { vistos.add(chave); vigentes.push(l); }
+    grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
   }
-  return { vigentes, superadas };
+  const sucessoras = sucessorasDe(superadas);
+  for (const grupo of grupos.values()) {
+    const corrente = escolherCorrente(grupo, sucessoras)!;
+    vigentes.push(corrente);
+    superadas.push(...grupo.filter(l => l !== corrente));
+  }
+  const ordem = (a: LinhaFicha, b: LinhaFicha) => instante(b.created_at) - instante(a.created_at);
+  return { vigentes: vigentes.sort(ordem), superadas: superadas.sort(ordem) };
+}
+
+// ---------------------------------------------------------------- texto legível e tela de curadoria
+
+const pareceJson = (t: string) => /^[[{]/.test(t);
+/** Texto que uma pessoa lê. JSON nunca é devolvido: abre o envelope (valor, conteudo ou texto) e, sem texto dentro, devolve null. */
+export function textoLegivel(valor: string | null | undefined, nivel = 0): string | null {
+  const t = limpo(valor);
+  if (!pareceJson(t)) return t;
+  let v: unknown;
+  try { v = JSON.parse(t); } catch { try { v = JSON.parse(t.replace(/[.\s]+$/, "")); } catch { return null; } }
+  if (!v || typeof v !== "object" || Array.isArray(v) || nivel > 3) return null;
+  for (const k of ["valor", "conteudo", "texto"]) {
+    const interno = (v as Record<string, unknown>)[k];
+    if (typeof interno === "string" && limpo(interno)) return textoLegivel(interno, nivel + 1);
+  }
+  return null;
+}
+/** Trecho de origem legível; o coletor já gravou JSON cortado nesta coluna, de onde só o texto é aproveitado. */
+export function trechoLegivel(trecho: string | null | undefined): string {
+  const t = limpo(trecho);
+  if (!pareceJson(t)) return t;
+  const inteiro = textoLegivel(t);
+  if (inteiro) return inteiro;
+  const m = /"(?:texto|conteudo|valor)"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t);
+  if (!m) return "";
+  try { return limpo(JSON.parse(`"${m[1]}"`)); } catch { return ""; }
+}
+
+export interface LinhaCuradoria { id: string; campo: string; valor: string | null; trecho_origem: string | null; confianca: string | null; status: string; created_at: string | null }
+export interface ItemHistorico<T> { linha: T; texto: string; trecho: string; motivo: string }
+export interface ExtracaoCuradoria<T> {
+  corrente: T | null; texto: string; trecho: string;
+  /** Só texto legível de proposta corrente pode ir para a ficha. */ aplicavel: boolean; motivo: string | null;
+  historico: ItemHistorico<T>[];
+}
+/**
+ * Tela de curadoria: por campo, a proposta corrente (nunca superada nem rejeitada), em texto legível, e o histórico à parte.
+ * Vale para qualquer fonte e qualquer campo textual de oe_extracao.
+ */
+export function extracoesDaCuradoria<T extends LinhaCuradoria>(linhas: T[]): Record<string, ExtracaoCuradoria<T>> {
+  const porCampo = new Map<string, T[]>();
+  for (const l of linhas) porCampo.set(l.campo, [...(porCampo.get(l.campo) ?? []), l]);
+  const resultado: Record<string, ExtracaoCuradoria<T>> = {};
+  for (const [campo, grupo] of porCampo) {
+    const superadas = grupo.filter(superadaNoJson), rejeitadas = grupo.filter(l => !superadaNoJson(l) && l.status === "descartado");
+    const candidatas = grupo.filter(l => !superadas.includes(l) && !rejeitadas.includes(l));
+    const corrente = escolherCorrente(candidatas, sucessorasDe(superadas));
+    const lido = corrente ? textoLegivel(corrente.valor) : null;
+    const item = (linha: T, motivo: string): ItemHistorico<T> => ({ linha, texto: textoLegivel(linha.valor) ?? "", trecho: trechoLegivel(linha.trecho_origem), motivo });
+    const historico = [
+      ...superadas.map(l => { const d = dadosDaLinha(l); return item(l, typeof d?.motivo_superacao === "string" ? `Superada: ${d.motivo_superacao}` : "Superada"); }),
+      ...rejeitadas.map(l => item(l, "Rejeitada pela curadoria")),
+      ...candidatas.filter(l => l !== corrente).map(l => item(l, "Proposta anterior do mesmo campo")),
+    ].sort((a, b) => instante(b.linha.created_at) - instante(a.linha.created_at));
+    resultado[campo] = {
+      corrente, texto: lido ?? "", trecho: corrente ? trechoLegivel(corrente.trecho_origem) : "", historico,
+      aplicavel: Boolean(corrente && lido),
+      motivo: !corrente ? (historico.length ? "Sem proposta vigente: só há registros de histórico." : "Sem valor extraído.")
+        : lido === null ? "Conteúdo em formato inválido: não pode ser aplicado à ficha." : !lido ? "A proposta veio sem valor." : null,
+    };
+  }
+  return resultado;
 }
 
 // ---------------------------------------------------------------- valores
@@ -121,12 +202,12 @@ function rodadasIA(v: string | null): RodadaIAValor[] | null {
 }
 
 /** Texto e JSON coexistem no contrato; nunca aplica um objeto inteiro em um campo textual. */
-export function dadosDaLinha(l: LinhaFicha): Record<string, unknown> | null {
+export function dadosDaLinha(l: { valor: string | null }): Record<string, unknown> | null {
   try { const v = JSON.parse(l.valor ?? ""); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 export function valorDaLinha(l: LinhaFicha): string {
   const d = dadosDaLinha(l);
-  return d ? (typeof d.valor === "string" ? d.valor : "") : limpo(l.valor);
+  return d ? textoLegivel(l.valor) ?? "" : limpo(l.valor);
 }
 export function evidenciaDaLinha(l: LinhaFicha): string {
   const d = dadosDaLinha(l);
