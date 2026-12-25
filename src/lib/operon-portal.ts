@@ -1,4 +1,5 @@
-import { oe, ehVigente, rodadaVigente, situacaoEdital, type EditalRow } from "@/pages/editais/CuradoriaPage";
+import { acompanhamentoConfirmado } from "@/lib/operon-curadoria-state";
+import { oe, situacaoEdital, fmtData, type EditalRow, type Rodada } from "@/pages/editais/CuradoriaPage";
 import { correspondeAbrangencia } from "@/components/operon/AbrangenciaBadge";
 import { correspondeFonte, type FiltrosFonte } from "@/lib/operon-fontes";
 
@@ -6,8 +7,8 @@ export interface EditalPublicado extends EditalRow { verificado_em: string | nul
 export interface EventoPublicado { id: string; edital_id: string; tipo: string; ocorrido_em: string; liberado: boolean; origem: string | null; valor_anterior: string | null; valor_novo: string | null }
 export interface DocumentoPublicado { id: string; tipo: string | null; rotulo: string | null; url: string; versao: number | null; publicado_em: string | null; substituido: boolean }
 export interface SeguidorEdital { user_id: string; edital_id: string; canal_email: boolean; canal_telegram: boolean }
-export type AbaOperon = "abertos" | "em_julgamento" | "resultados";
-export const ABAS_OPERON: [AbaOperon, string][] = [["abertos", "Abertos"], ["em_julgamento", "Em julgamento"], ["resultados", "Resultados"]];
+export type AbaOperon = "abertos" | "anunciados" | "em_julgamento" | "resultados";
+export const ABAS_OPERON: [AbaOperon, string][] = [["abertos", "Abertos"], ["anunciados", "Anunciados"], ["em_julgamento", "Em julgamento"], ["resultados", "Resultados"]];
 
 // Mesmo vocabulário da curadoria, sem modificar sua tela nesta etapa.
 export const EVENTOS_OPERON: Record<string, string> = {
@@ -23,12 +24,69 @@ export const numeroEdital = (e: EditalRow) => !e.numero || e.numero.trim().toLow
 export const temRestricaoIes = (e: EditalRow) => ["exclui_privadas_com_fins_lucrativos", "somente_publicas"].includes(e.restricao_ies ?? "");
 /** Valor novo do contrato v2.1: documentos oficiais divergem. Não é restrição confirmada nem autorização. */
 export const restricaoIesEmEsclarecimento = (e: EditalRow) => e.restricao_ies === "pendente_conflito";
-export const prazoEdital = (e: EditalRow, agora = Date.now()) => {
-  if (situacaoEdital(e, agora) !== "aberto") return null;
-  const rodada = rodadaVigente(e.oe_rodada, agora);
-  const prazo = rodada?.prazo_fim;
-  return prazo && new Date(prazo).getTime() >= agora ? prazo : null;
+// Compatibilidade com o banco anterior à fase A: fases com restrição
+// explicitamente comprovada no documento oficial. Escopo por fonte, identidade
+// e rodada, não por título nem pela presença de uma data futura.
+// RAMP: proposta completa só para convidados. SBEP: idem (rascunho, não publicar).
+const FASES_RESTRITAS_FAPES: Readonly<Record<string, readonly number[]>> = {
+  "82fcc872-d1a9-44dd-90d9-7d0e28f3cd83": [2],
+  "c41e73df-84ce-4822-a506-94e38f696879": [1],
 };
+export const faseRestritaPortal = (e: Pick<EditalRow, "id" | "oe_fonte">, r: Rodada) =>
+  e.oe_fonte?.slug === "fapes" && !!FASES_RESTRITAS_FAPES[e.id]?.includes(r.ordem);
+const instante = (v?: string | null) => {
+  const n = v ? Date.parse(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+const rodadasInscricaoPortal = (e: EditalRow) => (e.oe_rodada ?? []).filter(r => !faseRestritaPortal(e, r));
+const rodadaAberta = (r: Rodada, agora: number) => {
+  const a = instante(r.abertura), f = instante(r.prazo_fim);
+  return (a != null || f != null) && (a ?? -Infinity) <= agora && (f ?? Infinity) >= agora;
+};
+export const rodadaAbertaPortal = (e: EditalRow, agora = Date.now()): Rodada | null =>
+  rodadasInscricaoPortal(e).filter(r => rodadaAberta(r, agora))
+    .sort((a, b) => (instante(a.prazo_fim) ?? Infinity) - (instante(b.prazo_fim) ?? Infinity) || a.ordem - b.ordem)[0] ?? null;
+export const rodadaAnunciadaPortal = (e: EditalRow, agora = Date.now()): Rodada | null =>
+  rodadasInscricaoPortal(e).filter(r => (instante(r.abertura) ?? -Infinity) > agora && (instante(r.prazo_fim) ?? Infinity) >= instante(r.abertura)!)
+    .sort((a, b) => instante(a.abertura)! - instante(b.abertura)! || a.ordem - b.ordem)[0] ?? null;
+export function situacaoPortal(e: EditalRow, agora = Date.now()): string | null {
+  if (e.situacao === "revogado") return "revogado";
+  if (acompanhamentoConfirmado(e)) return "em_julgamento";
+  if (rodadaAbertaPortal(e, agora)) return "aberto";
+  if (rodadaAnunciadaPortal(e, agora)) return "anunciado";
+  const restritas = (e.oe_rodada ?? []).filter(r => faseRestritaPortal(e, r));
+  if (restritas.some(r => (instante(r.prazo_fim) ?? -Infinity) >= agora || (instante(r.resultado_em) ?? -Infinity) > agora))
+    return "em_julgamento";
+  // Não inferir nova inscrição da fase final restrita nem apagar resultados.
+  if (e.situacao === "resultado" || e.situacao === "encerrado") return e.situacao;
+  if (restritas.length && !rodadasInscricaoPortal(e).length) return "em_julgamento";
+  return situacaoEdital({ ...e, oe_rodada: rodadasInscricaoPortal(e) }, agora);
+}
+export const prazoEdital = (e: EditalRow, agora = Date.now()) => {
+  if (situacaoPortal(e, agora) !== "aberto") return null;
+  return rodadaAbertaPortal(e, agora)?.prazo_fim ?? null;
+};
+/** A hora operacional só é mostrada quando existe evidência explícita na
+ * rodada; nunca converter o fim sintético do dia em hora do edital. */
+export function prazoFormatadoPortal(r: Rodada): string {
+  if (!r.prazo_fim) return "Prazo a confirmar";
+  const texto = `${r.observacao ?? ""} ${r.texto_original ?? ""}`;
+  const semHora = /hora(?: de encerramento)? n[ãa]o declarada|sem presumir|conflito de fuso/i.test(texto);
+  if (semHora) return `${fmtData(r.prazo_fim)} · horário a confirmar`;
+  const ms = instante(r.prazo_fim);
+  if (ms == null) return "Prazo a confirmar";
+  // Exige hora explícita + fuso e concordância com o instante persistido.
+  // Não considerar qualquer horário do trecho (webinar/abertura/resultado).
+  const horaBR = new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  const prova = [...texto.matchAll(/(?:[àa]s\s+|encerramento\s+|\b)(\d{1,2})\s*(?:h\s*(\d{2})?|:(\d{2}))(?:\s*(?:min)?)\s*(?:\(\s*|,\s*)?(BRT|CEST|CET|hor[aá]rio(?: oficial)? de bras[ií]lia)\b/gi)].some(m => {
+    const hora = Number(m[1]), min = Number(m[2] ?? m[3] ?? "0");
+    if (hora > 23 || min > 59) return false;
+    const offset = /^CEST$/i.test(m[4]) ? 2 : /^CET$/i.test(m[4]) ? 1 : -3;
+    const utcMin = ((hora - offset + 24) % 24) * 60 + min;
+    return new Date(ms).getUTCHours() * 60 + new Date(ms).getUTCMinutes() === utcMin;
+  });
+  return prova ? `${fmtData(r.prazo_fim)} às ${horaBR} (Brasília)` : `${fmtData(r.prazo_fim)} · horário a confirmar`;
+}
 
 export function filtrarPainel(rows: EditalPublicado[], filtros: FiltrosFonte & { busca: string; abrangencia: string }, agora = Date.now()) {
   const busca = normalizarBusca(filtros.busca);
@@ -37,33 +95,34 @@ export function filtrarPainel(rows: EditalPublicado[], filtros: FiltrosFonte & {
     && correspondeAbrangencia(e.abrangencia, filtros.abrangencia)
     && (!busca || normalizarBusca([e.titulo, e.numero, e.categoria, ...(e.areas ?? [])].filter(Boolean).join(" ")).includes(busca)));
   const abas: Record<AbaOperon, EditalPublicado[]> = {
-    abertos: base.filter(e => ehVigente(e, agora)).sort((a, b) => (prazoEdital(a, agora) ? new Date(prazoEdital(a, agora) ?? "").getTime() : Infinity) - (prazoEdital(b, agora) ? new Date(prazoEdital(b, agora) ?? "").getTime() : Infinity)),
-    em_julgamento: base.filter(e => situacaoEdital(e, agora) === "em_julgamento"),
-    resultados: base.filter(e => ["resultado", "encerrado"].includes(situacaoEdital(e, agora) ?? "")),
+    abertos: base.filter(e => situacaoPortal(e, agora) === "aberto").sort((a, b) => (prazoEdital(a, agora) ? new Date(prazoEdital(a, agora) ?? "").getTime() : Infinity) - (prazoEdital(b, agora) ? new Date(prazoEdital(b, agora) ?? "").getTime() : Infinity)),
+    anunciados: base.filter(e => situacaoPortal(e, agora) === "anunciado").sort((a, b) => instante(rodadaAnunciadaPortal(a, agora)?.abertura)! - instante(rodadaAnunciadaPortal(b, agora)?.abertura)!),
+    em_julgamento: base.filter(e => situacaoPortal(e, agora) === "em_julgamento"),
+    resultados: base.filter(e => ["resultado", "encerrado"].includes(situacaoPortal(e, agora) ?? "")),
   };
   return abas;
 }
 
-const SELECT_EDITAL = "*, oe_fonte(slug,nome,esfera,uf), oe_rodada(ordem,abertura,prazo_fim,resultado_em,texto_original)";
+const SELECT_EDITAL = "*, oe_fonte(slug,nome,esfera,uf), oe_rodada(ordem,abertura,prazo_fim,resultado_em,texto_original,observacao)";
 
 export interface MarcoEdital {
   id: string; rotulo: string; data: string; proximo: boolean;
-  origem?: string | null; valor_anterior?: string | null; valor_novo?: string | null;
+  origem?: string | null; valor_anterior?: string | null; valor_novo?: string | null; textoData?: string;
 }
 
 /** Datas válidas, eventos liberados e deduplicação por instante e rótulo. */
 export function montarLinhaDoTempo(edital: EditalRow, eventos: EventoPublicado[] = [], documentos: DocumentoPublicado[] = [], agora = Date.now()): MarcoEdital[] {
   const marcos: MarcoEdital[] = [];
-  const adicionar = (id: string, rotulo: string, data?: string | null, evento?: EventoPublicado) => {
+  const adicionar = (id: string, rotulo: string, data?: string | null, evento?: EventoPublicado, textoData?: string) => {
     if (!data || !Number.isFinite(new Date(data).getTime())) return;
     marcos.push({ id, rotulo, data, proximo: new Date(data).getTime() > agora,
-      origem: evento?.origem, valor_anterior: evento?.valor_anterior, valor_novo: evento?.valor_novo });
+      origem: evento?.origem, valor_anterior: evento?.valor_anterior, valor_novo: evento?.valor_novo, textoData });
   };
   eventos.filter(evento => evento.liberado === true).forEach(evento => adicionar(`evento-${evento.id}`, rotuloEvento(evento.tipo), evento.ocorrido_em, evento));
   (edital.oe_rodada ?? []).forEach((rodada, index) => {
-    adicionar(`rodada-${index}-abertura`, "Abertura das propostas", rodada.abertura);
-    adicionar(`rodada-${index}-prazo`, "Prazo de submissão", rodada.prazo_fim);
-    adicionar(`rodada-${index}-resultado`, "Resultado", rodada.resultado_em);
+    adicionar(`rodada-${index}-abertura`, faseRestritaPortal(edital, rodada) ? "Abertura da fase restrita" : "Abertura das propostas", rodada.abertura, undefined, fmtData(rodada.abertura));
+    adicionar(`rodada-${index}-prazo`, faseRestritaPortal(edital, rodada) ? "Prazo da fase restrita" : "Prazo de submissão", rodada.prazo_fim, undefined, prazoFormatadoPortal(rodada));
+    adicionar(`rodada-${index}-resultado`, "Resultado", rodada.resultado_em, undefined, fmtData(rodada.resultado_em));
   });
   const tipos: Record<string, string> = { errata: "Errata", retificacao: "Retificação", resultado: "Resultado", edital: "Edital" };
   documentos.forEach(documento => {

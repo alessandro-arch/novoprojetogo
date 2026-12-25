@@ -9,7 +9,7 @@ import { RestricaoIes, SituacaoEdital, PrazoTexto } from "@/components/operon/Po
 import { ValorBloco } from "@/components/operon/ValorEdital";
 import ContrapartidaPublica from "@/components/operon/ContrapartidaPublica";
 import { fmtData } from "@/pages/editais/CuradoriaPage";
-import { numeroEdital, type EditalPublicado } from "@/lib/operon-portal";
+import { faseRestritaPortal, prazoFormatadoPortal, numeroEdital, type EditalPublicado } from "@/lib/operon-portal";
 
 export default function EditalDrawer({ edital, onClose }: { edital: EditalPublicado | null; onClose: () => void }) {
   return <Sheet open={!!edital} onOpenChange={v => { if (!v) onClose(); }}>
@@ -24,7 +24,7 @@ export default function EditalDrawer({ edital, onClose }: { edital: EditalPublic
         <div><p className="text-sm font-medium">Prazo</p><PrazoTexto e={edital} /></div>
         <ValorBloco e={edital} />
         {edital.resumo_tldr?.trim() && <section className="border-l-2 border-primary pl-4 space-y-1"><h3 className="text-sm font-semibold">Em resumo</h3><p className="text-sm whitespace-pre-line">{edital.resumo_tldr}</p></section>}
-        {!!edital.oe_rodada?.length && <section className="space-y-2"><h3 className="text-sm font-semibold">Rodadas</h3><ul className="space-y-1 text-sm">{[...edital.oe_rodada].sort((a, b) => a.ordem - b.ordem).map(r => <li key={r.ordem}>Rodada {r.ordem}: {r.abertura ? fmtData(r.abertura) : "abertura a confirmar"} até {r.prazo_fim ? fmtData(r.prazo_fim, true) : "prazo a confirmar"}</li>)}</ul></section>}
+        {!!edital.oe_rodada?.length && <section className="space-y-2"><h3 className="text-sm font-semibold">Rodadas</h3><ul className="space-y-1 text-sm">{[...edital.oe_rodada].sort((a, b) => a.ordem - b.ordem).map(r => <li key={r.ordem}>Rodada {r.ordem}{faseRestritaPortal(edital, r) ? " (fase restrita a convidados)" : ""}: {r.abertura ? fmtData(r.abertura) : "abertura a confirmar"} até {prazoFormatadoPortal(r)}</li>)}</ul></section>}
         <RestricaoIes e={edital} aviso />
         <section className="space-y-1"><h3 className="text-sm font-semibold">Contrapartida</h3><ContrapartidaPublica e={edital} /></section>
         <SeguirEditalButton editalId={edital.id} />

@@ -39,7 +39,7 @@ describe("Resumo na ficha pública", () => {
     mocks.situacao = situacao;
     await open();
     const datas = document.querySelector('[aria-labelledby="datas-titulo"]');
-    expect(datas?.textContent).toContain(situacao === "em_julgamento" ? "Inscrições encerradas, acompanhe o resultado" : "Resultados divulgados");
+    expect(datas?.textContent).toContain(situacao === "em_julgamento" ? "Inscrições encerradas, acompanhe o resultado" : situacao === "encerrado" ? "Inscrições encerradas" : "Resultados divulgados");
     expect(datas?.textContent).not.toContain("Prazo ainda não divulgado");
   });
   it("mostra o resumo integral, sem alterar quebras ou reticências dos campos", async () => {

@@ -13,8 +13,8 @@ import { ValorBloco } from "@/components/operon/ValorEdital";
 import SeguirEditalButton from "@/components/operon/SeguirEditalButton";
 import ContrapartidaPublica from "@/components/operon/ContrapartidaPublica";
 import { ErroOperon, RestricaoIes, SituacaoEdital, PrazoTexto } from "@/components/operon/PortalEditalUI";
-import { fmtData, rodadaVigente, situacaoEdital } from "./CuradoriaPage";
-import { carregarFicha, carregarDocumentos, carregarEventosPublicados, montarLinhaDoTempo, numeroEdital, normalizarBusca, rotuloEvento, temRestricaoIes } from "@/lib/operon-portal";
+import { fmtData } from "./CuradoriaPage";
+import { rodadaAbertaPortal, situacaoPortal, faseRestritaPortal, prazoFormatadoPortal, carregarFicha, carregarDocumentos, carregarEventosPublicados, montarLinhaDoTempo, numeroEdital, normalizarBusca, rotuloEvento, temRestricaoIes } from "@/lib/operon-portal";
 
 export default function EditalFichaPage() {
   const { id } = useParams();
@@ -25,7 +25,7 @@ export default function EditalFichaPage() {
   const eventosQ = useQuery({ queryKey: ["oe-portal-eventos", user?.id, id], enabled: !!e, queryFn: () => carregarEventosPublicados(id) });
   const agora = Date.now();
   const linhaDoTempo = e ? montarLinhaDoTempo(e, eventosQ.data, docsQ.data, agora) : [];
-  const vig = rodadaVigente(e?.oe_rodada, agora);
+  const vig = e ? rodadaAbertaPortal(e, agora) : null;
   const campos: [string, string | null | undefined][] = e ? [
     [e.oe_fonte?.slug?.toLowerCase() === "fapes" ? "Finalidade" : "Objetivo", e.objetivo],
     ["Recursos", e.recursos], ["Quem pode participar", e.quem_pode],
@@ -55,12 +55,13 @@ export default function EditalFichaPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{campos.filter(([titulo, valor]) => valor?.trim() || (titulo === "Da Instituição de Ensino Superior" && temRestricaoIes(e))).map(([titulo, valor]) => <Card key={titulo} className={`rounded-xl ${titulo === "Finalidade" || titulo === "Objetivo" || titulo === "Da Instituição de Ensino Superior" ? "sm:col-span-2" : ""}`}><CardHeader><CardTitle className="text-base">{titulo}</CardTitle></CardHeader><CardContent className="space-y-3">{titulo === "Da Instituição de Ensino Superior" && <RestricaoIes e={e} aviso />}<p className="whitespace-pre-line break-words text-sm text-muted-foreground">{valor}</p></CardContent></Card>)}</div>
             <Card className="rounded-xl"><CardHeader><CardTitle className="text-base">Contrapartida</CardTitle></CardHeader><CardContent><ContrapartidaPublica e={e} /></CardContent></Card>
             <section className="space-y-4" aria-labelledby="datas-titulo"><h2 id="datas-titulo" className="font-heading text-xl font-semibold">Quadro de datas</h2>
-              {!e.oe_rodada?.length ? ["em_julgamento", "encerrado", "resultado"].includes(situacaoEdital(e, agora) ?? "") ? <PrazoTexto e={e} /> : <p className="text-sm text-muted-foreground">Prazo ainda não divulgado</p> : <div className="space-y-3">{[...e.oe_rodada].sort((a, b) => a.ordem - b.ordem).map(r => {
+              {!e.oe_rodada?.length ? ["em_julgamento", "encerrado", "resultado"].includes(situacaoPortal(e, agora) ?? "") ? <PrazoTexto e={e} /> : <p className="text-sm text-muted-foreground">Prazo ainda não divulgado</p> : <div className="space-y-3">{[...e.oe_rodada].sort((a, b) => a.ordem - b.ordem).map(r => {
                 const abertura = r.abertura ? new Date(r.abertura).getTime() : null;
                 const fim = r.prazo_fim ? new Date(r.prazo_fim).getTime() : null;
-                const atual = vig?.ordem === r.ordem && (abertura != null || fim != null) && (abertura ?? -Infinity) <= agora && (fim ?? Infinity) >= agora;
-                const futura = abertura != null && abertura > agora;
-                return <div key={r.ordem} className={`rounded-xl border p-4 space-y-2 ${atual ? "border-primary bg-primary/5" : "border-border"}`}><div className="flex flex-wrap gap-2 items-center"><h3 className="font-semibold text-sm">{r.ordem}ª rodada</h3>{atual && <Badge>Vigente</Badge>}{futura && <Badge variant="outline">Inscrições abrem em {fmtData(r.abertura)}</Badge>}</div><p className="text-sm text-muted-foreground">Abertura: {fmtData(r.abertura, true)} · Prazo final: {fmtData(r.prazo_fim, true)}</p>{r.texto_original && <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{r.texto_original}</p>}</div>;
+                const restrita = faseRestritaPortal(e, r);
+                const atual = !restrita && vig?.ordem === r.ordem && (abertura != null || fim != null) && (abertura ?? -Infinity) <= agora && (fim ?? Infinity) >= agora;
+                const futura = !restrita && abertura != null && abertura > agora;
+                return <div key={r.ordem} className={`rounded-xl border p-4 space-y-2 ${atual ? "border-primary bg-primary/5" : "border-border"}`}><div className="flex flex-wrap gap-2 items-center"><h3 className="font-semibold text-sm">{r.ordem}ª rodada</h3>{restrita && <Badge variant="outline">Fase restrita a convidados</Badge>}{atual && <Badge>Vigente</Badge>}{futura && <Badge variant="outline">Inscrições abrem em {fmtData(r.abertura)}</Badge>}</div><p className="text-sm text-muted-foreground">Abertura: {fmtData(r.abertura)} · Prazo final: {prazoFormatadoPortal(r)}</p>{r.texto_original && <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{r.texto_original}</p>}</div>;
               })}</div>}
             </section>
             <section className="space-y-4" aria-labelledby="docs-titulo"><h2 id="docs-titulo" className="font-heading text-xl font-semibold">Documentos para baixar</h2>
@@ -77,7 +78,7 @@ export default function EditalFichaPage() {
             {docsQ.isError && <ErroOperon retry={() => docsQ.refetch()} />}
             {linhaDoTempo.length > 0 ? <ol className="border-l border-border pl-4 space-y-6">{linhaDoTempo.map(marco => <li key={marco.id} className="space-y-2 text-sm">
               <p className="font-semibold">{marco.rotulo}</p>
-              <p className="text-xs text-muted-foreground">{fmtData(marco.data, true)}</p>
+              <p className="text-xs text-muted-foreground">{marco.textoData ?? fmtData(marco.data, true)}</p>
               <Badge variant="outline" className="gap-1">{!marco.proximo && <CheckCircle2 className="h-3 w-3" />}{marco.proximo ? "Próximo" : "Concluído"}</Badge>
               {marco.origem === "carga_inicial" && <Badge variant="outline">Carga inicial</Badge>}
               {(marco.valor_anterior != null || marco.valor_novo != null) && <p className="whitespace-pre-line break-words text-xs text-muted-foreground">{marco.valor_anterior ?? "Não informado"} → {marco.valor_novo ?? "Não informado"}</p>}
