@@ -31,4 +31,3 @@
 - SD first access re-sends confirmation only for never-confirmed, never-used accounts with the same institutional e-mail (`canResendUnconfirmedSignup`); unblocks abandoned sign-ups.
 - SD requesters: `sd_students`, `sd_faculty`, `sd_staff` (kind `tecnico`, department not program); `sd_me` resolves all three so one request flow serves all.
 - Operon v2.2: owner-run SQL in docs/operon-v2.2 guards atomic decisions; no B/C.
-- Operon isolated preview (draft only): `operon-previa-isolada` blocks every Operon write (oe_* tables/RPCs, operon functions) on any host outside the production and main-preview allowlist, because drafts share the live backend; remove this lock before bringing the code to main. The next-batch review (`operon-proximo-lote`, tab in CuradoriaLote) is a per-ID dossier with session-only decisions and no write path; a Hermes `texto` attached to structured `participantes` is never auto-accepted (`AVISO_ESTRUTURADA` in `avaliar`).
