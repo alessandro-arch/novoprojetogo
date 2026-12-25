@@ -239,6 +239,7 @@ export function curadoAtual(destino: Destino, edital: EditalFicha, rodadas: Roda
   }
 }
 
+export const AVISO_ESTRUTURADA = "Proposta estruturada por participante: o texto que a acompanha ainda não foi conferido com os papéis e exige revisão humana antes de ser usado.";
 export interface Avaliacao {
   linha: LinhaFicha; def: DefCampo; origem: Origem;
   /** Como o valor aparece na tela. */ exibicao: string;
@@ -280,6 +281,8 @@ export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaF
   }
   if (destino === "abrangencia" && bruto === "nacional" && !/abrang[êe]ncia nacional|todo (?:o )?(?:territ[óo]rio nacional|brasil)|qualquer (?:UF|unidade da federa[çc][ãa]o)|todas as (?:UFs|unidades da federa[çc][ãa]o)/i.test(evidenciaDaLinha(linha)))
     avisos.push("Abrangência nacional sem evidência explícita: o rótulo nacional, sozinho, não comprova participação de qualquer UF.");
+  // O coletor passou a juntar um "texto" às propostas de público elegível por participante. Esse texto pode contradizer os próprios papéis: só entra por decisão do curador.
+  if (destino === "quem_pode" && Array.isArray(dados?.participantes)) avisos.push(AVISO_ESTRUTURADA);
   if (dados?.por_papel) avisos.push("Restrição específica por papel: confira executora e parceira separadamente; não aplicar como restrição geral da ficha.");
   if (["objetivo", "quem_pode"].includes(destino) && cortado(curadoAtual(destino, edital, rodadas)) && bruto.length <= 120)
     avisos.push("Texto possivelmente incompleto: a ficha original está cortada e esta proposta ainda tem até 120 caracteres. Conferir o texto integral.");
@@ -290,7 +293,7 @@ export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaF
   const textoLivre = ["resumo_tldr", "objetivo", "quem_pode", "recursos", "requisitos_ies", "contrapartida"].includes(destino);
   if (atual && textoLivre && atual === valor) return com("Igual ao que já está na ficha.");
   if (atual) return com("A ficha já tem conteúdo neste campo, e ele é preservado.");
-  if (avisos.some(a => /Divergência institucional|sem evidência explícita|Restrição específica por papel|Texto possivelmente incompleto/.test(a))) return com("Exige revisão humana antes de usar esta sugestão.");
+  if (avisos.some(a => /Divergência institucional|sem evidência explícita|Restrição específica por papel|Texto possivelmente incompleto|Proposta estruturada por participante/.test(a))) return com("Exige revisão humana antes de usar esta sugestão.");
   if (linha.status !== "pendente") return com("Esta proposta já foi revisada pela curadoria.");
   if (valor == null) return com(destino === "restricao_ies" ? "Sem equivalente no campo publicado: a incompatibilidade vai para a matriz de participantes, não para o resumo."
     : destino === "hora_declarada" ? "Horário fora do formato esperado: defina manualmente na curadoria." : "Valor fora do vocabulário ou do formato esperado para este campo.");

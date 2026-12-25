@@ -35,7 +35,7 @@ export interface ItemRevisao {
 }
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
 const mesmo = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-const IMPEDE = /Divergência institucional|sem evidência explícita|Restrição específica por papel|Texto possivelmente incompleto|Texto cortado/;
+const IMPEDE = /Divergência institucional|sem evidência explícita|Restrição específica por papel|Texto possivelmente incompleto|Texto cortado|Proposta estruturada por participante/;
 const INCOMPLETO = /Texto possivelmente incompleto|Texto cortado/;
 const JSONISH = /^[[{]/;
 

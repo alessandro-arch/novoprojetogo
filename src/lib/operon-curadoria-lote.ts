@@ -51,7 +51,9 @@ export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = 
     if (nuncaVerificado && it.atual && cortado(it.atual) && it.situacao === "alternativa" && it.valorProposto) substituicoes[campo] = it.valorProposto;
   }
   const qpAlerta = achar("quem_pode", /diverge|Divergência institucional|formato inválido/i);
-  if (qp.atual && qpAlerta && !substituicoes.quem_pode && !cortado(qp.atual)) criticas.push({ tema: "elegibilidade", texto: `Público elegível: ${qpAlerta}` });
+  const qpEstruturada = achar("quem_pode", /Proposta estruturada por participante/);
+  if (qpEstruturada && (!qp.atual || cortado(qp.atual))) criticas.push({ tema: "elegibilidade", texto: `Público elegível: ${qpEstruturada}` });
+  else if (qp.atual && qpAlerta && !substituicoes.quem_pode && !cortado(qp.atual)) criticas.push({ tema: "elegibilidade", texto: `Público elegível: ${qpAlerta}` });
   else if (!qp.atual && !qp.valorProposto && aberto) criticas.push({ tema: "elegibilidade", texto: `Público elegível sem texto utilizável${qp.alertas[0] ? `: ${qp.alertas[0]}` : " na ficha e nas propostas vigentes."}` });
   const ri = r.itens.restricao_ies;
   const riAlerta = achar("restricao_ies", /diverge|Divergência institucional|Restrição específica por papel/i);
@@ -107,6 +109,8 @@ export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = 
   for (const { campo } of CAMPOS_REVISAO) { const it = r.itens[campo]; if (it.situacao === "sugestao" && it.valorProposto) campos[campo] = it.valorProposto; }
   const marcar: AnaliseLote["marcar"] = [];
   for (const c of TEXTUAIS_MARCADOS) {
+    // A proposta estruturada ainda exige revisão dos papéis; nem a ficha anterior nem o texto sugerido autorizam marcar sua revisão.
+    if (c === "quem_pode" && qpEstruturada) continue;
     const it = r.itens[c], final = limpo(campos[c] ?? substituicoes[c] ?? it.atual), extraido = limpo(it.linha ? textoLegivel(it.linha.valor) : null);
     if (it.linha && it.linha.status === "pendente" && final && extraido) marcar.push({ id: it.linha.id, campo: c, status: final === extraido ? "aprovado" : "editado" });
   }
