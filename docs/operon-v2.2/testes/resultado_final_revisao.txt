@@ -1,0 +1,324 @@
+FASE A SOZINHA
+PostgreSQL de teste: 17.12
+ok    | AMBIENTE espelho do banco de producao criado
+ok    | AMBIENTE arnes de teste
+ok    | AMBIENTE copia das 22 + 14 propostas reais e 57 legados carregada
+ok    | AMBIENTE impressao digital ANTES da migracao
+ok    | AMBIENTE FASE A recusada sem copia de seguranca previa
+ok    | AMBIENTE recusa nao deixou nada para tras
+ok    | AMBIENTE copia de seguranca previa conferida
+ok    | AMBIENTE segunda copia imediata, sem colisao nem sobrescrita
+ok    | AMBIENTE copia de seguranca fora do alcance de visitante, usuario e coletor
+ok    | AMBIENTE manifesto: seis tabelas copiadas e conferidas
+ok    | AMBIENTE FASE A recusada quando ha escrita depois da copia (coleta nao suspensa)
+ok    | AMBIENTE FASE A desiste quando ha escrita em andamento (trava de 5 s)
+ok    | AMBIENTE desistencia nao deixou nada para tras
+ok    | AMBIENTE FASE A aplicada
+ok    | AMBIENTE dados identicos depois da FASE A
+ok    | AMBIENTE FASE A reaplicada (idempotencia)
+ok    | AMBIENTE dados identicos depois da reaplicacao
+ok    | AMBIENTE testes da FASE A executados
+ok    | CONCORRENCIA duas decisoes na mesma proposta: so uma persiste
+ok    | CONCORRENCIA evidencia tardia da coleta espera e e recusada apos confirmacao
+ok    | API 01 curadora cria proposta pendente
+ok    | API 02 curadora nao aprova por PATCH direto
+ok    | API 02 coletor nao aprova por PATCH direto
+ok    | API 03 usuario comum nao decide pela RPC
+ok    | API 04 coletor nao executa a RPC
+ok    | API 05 curadora decide pela RPC atomica
+ok    | API 06 RPC gravou uma unica decisao com autoria humana e proposta original
+ok    | API 07 curadora nao junta evidencia depois da confirmacao
+ok    | API 07 coletor nao junta evidencia depois da confirmacao
+ok    | API 07b curadora pode criar classificacao proposta
+ok    | API 07c curadora nao confirma matriz por PATCH direto
+ok    | API 08 API nao fabrica registro de decisao
+ok    | API 09 usuario comum nao le propostas
+ok    | API 10 visitante nao le matriz
+ok    | API 11 contrapartida vigente persiste pela RPC existente no oe_extracao
+ok    | API 12 contrapartida superada e recusada via HTTP
+ok    | API 13 contrapartida aprovada preserva integralmente o valor e os nulos originais
+ok    | API 14 evidencia invalida recusa a RPC atomica via HTTP
+ok    | API 15 apos falha da RPC, a proposta permanece pendente
+ok    | API 16 apos falha da RPC, nenhuma classificacao parcial ficou gravada
+20 de 20 testes HTTP passaram
+ok    | AMBIENTE restauracao da copia de seguranca (dano simulado e desfeito)
+ok    | AMBIENTE reversao aplicada (so a FASE A existia)
+ok    | AMBIENTE reversao reexecutada (idempotencia)
+ok    | AMBIENTE conferencias pos-reversao
+ok    | AMBIENTE FASE A recusada depois da reversao sem nova copia (dados mudaram desde a copia)
+ok    | AMBIENTE nova copia de seguranca conferida
+ok    | AMBIENTE FASE A reaplicada depois da reversao
+ok    | AMBIENTE dados identicos depois de migrar, reverter e migrar de novo
+ok    | AMBIENTE tabelas novas vazias depois da reaplicacao (backup nao e restaurado sozinho)
+-----
+ok    | 001 | PR1 as 22 propostas de elegibilidade continuam pendentes, em 7 editais | 
+ok    | 002 | PR2 contrapartidas estruturadas: 7 vigentes e 7 superadas, todas pendentes | 
+ok    | 003 | PR3 os 57 registros legados de contrapartida: 49 pendentes, 4 aprovados, 4 editados | 
+ok    | 004 | PR4 a copia isolada das 22 + 14 propostas e identica a producao (mesma impressao digital) | 
+ok    | 005 | PR5 nenhuma linha de oe_extracao, oe_edital, oe_rodada, oe_documento, oe_evento ou seguidores mudou com a fase A (aplicada duas vezes) | 
+ok    | 006 | PR6 rodadas existentes ficam com as colunas novas vazias e as tabelas novas nascem vazias | 
+ok    | 007 | N1 fase B nao ativada: nao existe funcao nem trigger de bloqueio de publicacao | 
+ok    | 008 | N2 fase B nao ativada: curadora publica edital com proposta de restricao ainda pendente, como hoje | 
+ok    | 009 | N3 fase C nao ativada: o papel operon_coletor nao existe e nenhuma politica o cita | 
+ok    | 010 | N4 em oe_extracao a fase A cria so os 4 triggers de protecao da decisao (restritos aos dois campos); nenhum em oe_documento nem oe_evento | 
+ok    | 011 | H1 Hermes grava edital, rodada, documento, evento e proposta, e atualiza proposta pendente e fonte, como hoje | 
+ok    | 012 | H2 Hermes pode propor classificacao com evidencia na tabela nova (opcional), sem confirmar | 
+ok    | 013 | K1 (preparo) Hermes registra duas propostas novas depois da fase A | 
+ok    | 014 | K2 (preparo) curadora aprova as duas pela funcao | 
+ok    | 015 | PM1 usuario comum NAO decide proposta | 
+ok    | 016 | PM2 visitante sem login nao executa a funcao de decisao | 
+ok    | 017 | PM3 a credencial do coletor (service_role) nao executa a funcao de decisao | 
+ok    | 018 | PM4 usuario comum nao enxerga propostas, rascunhos, decisoes nem historico; ve so o confirmado de edital publicado | 
+ok    | 019 | PM5 usuario comum NAO altera proposta do coletor (nenhuma linha e atingida) | 
+ok    | 020 | PM5 as propostas reais continuam pendentes depois da tentativa | 
+ok    | 021 | PM6 usuario comum NAO cria classificacao diretamente | 
+ok    | 022 | PM7 visitante sem login nao le a matriz | 
+ok    | 023 | PM8 coletor NAO confirma classificacao, mesmo informando o usuario de um curador | 
+ok    | 024 | PM9 coletor NAO altera classificacao confirmada pela curadoria | 
+ok    | 025 | PM10 coletor NAO apaga evidencia | 
+ok    | 026 | PM11 coletor NAO apaga classificacao | 
+ok    | 027 | PM12 coletor NAO escreve no registro de decisoes | 
+ok    | 028 | PM13 coletor NAO escreve no historico | 
+ok    | 029 | LACUNA-C2 (depende da fase C) com a chave atual o coletor AINDA consegue alterar campo curado de oe_edital | 
+ok    | 030 | AT1 aprovar proposta real: classificacao confirmada + evidencia integral com documento + proposta revisada + decisao + historico, tudo de uma vez | 
+ok    | 031 | AT2 corrigir com DUAS evidencias (documento e URL): as duas entram junto com a da proposta, a proposta vira editado e o motivo fica registrado | 
+ok    | 032 | AT3 atomicidade: a 2a evidencia e invalida, a funcao falha e NADA fica gravado (nem classificacao, nem a 1a evidencia, nem a revisao) | 
+ok    | 033 | AT4 estado afirmativo sem nenhuma evidencia e recusado pelo banco | 
+ok    | 034 | AT5 proposta real da cooperativa (papel nao confirmado, analise pendente) NAO pode ser aprovada como veio | 
+ok    | 035 | AT6 corrigir a cooperativa sem declarar a conferencia do papel e recusado | 
+ok    | 036 | AT7 corrigir a cooperativa mantendo analise pendente e recusado: analise pendente nao se confirma | 
+ok    | 037 | AT8 tipo "outra" sem identificacao explicita e recusado | 
+ok    | 038 | AT9 cooperativa com papel conferido, natureza, estado e identificacao entra na matriz como "outra" | 
+ok    | 039 | AT10 ICT privada com fins lucrativos e recusada tambem pela funcao de decisao | 
+ok    | 040 | AT11 natureza nao informada com estado conclusivo e recusada | 
+ok    | 041 | AT12 a mesma proposta nao e decidida duas vezes | 
+ok    | 042 | AT13 rejeitar sem motivo e recusado | 
+ok    | 043 | AT14 rejeitar com motivo: proposta descartada e preservada, nenhuma classificacao criada, decisao registrada | 
+ok    | 044 | AT15 a funcao so decide elegibilidade: contrapartida estruturada e recusada | 
+ok    | 045 | AT16 evidencia com documento de OUTRO edital e recusada tambem pela funcao | 
+ok    | 046 | AT17 chave ja confirmada no edital nao recebe uma segunda classificacao confirmada | 
+ok    | 047 | AT18 curador NAO fabrica registro de decisao sem a decisao de verdade | 
+ok    | 048 | AT19 ninguem altera o registro de decisao | 
+ok    | 049 | AT20 ninguem apaga o registro de decisao | 
+ok    | 050 | AT21 analise pendente nao e confirmada nem por gravacao direta na tabela | 
+ok    | 051 | AT22 gravacao interna de classificacao afirmativa sem evidencia e desfeita no COMMIT (validacao DEFERRED) | 
+ok    | 052 | AT23 historico das decisoes mantidas: criacao com executor e aprovador humanos, lido so pela curadoria | 
+ok    | 053 | BY1 curadora NAO aprova proposta de elegibilidade gravando direto em oe_extracao (API direta) | 
+ok    | 054 | BY2 curadora NAO aprova contrapartida estruturada gravando direto em oe_extracao | 
+ok    | 055 | BY3 curadora NAO descarta nem edita proposta direto (qualquer saida de "pendente" exige o fluxo) | 
+ok    | 056 | BY4 curadora NAO carimba revisor em proposta ainda pendente | 
+ok    | 057 | BY5 curadora NAO cria proposta ja aprovada | 
+ok    | 058 | BY6 contorno por troca de campo (renomeia, aprova, renomeia de volta) e barrado | 
+ok    | 059 | BY7 curadora NAO confirma classificacao gravando direto na matriz (insercao) | 
+ok    | 060 | BY8 curadora NAO confirma classificacao gravando direto na matriz (atualizacao de um rascunho proprio) | 
+ok    | 061 | BY9 curadora NAO altera classificacao ja confirmada gravando direto | 
+ok    | 062 | BY10 curadora NAO junta evidencia a classificacao confirmada fora de uma decisao | 
+ok    | 063 | BY11 proposta decidida e imutavel para a curadoria: nao muda o texto | 
+ok    | 064 | BY12 proposta decidida nao volta a pendente pela API | 
+ok    | 065 | BY13 proposta decidida nao e apagada pela curadoria | 
+ok    | 066 | BY14 coletor (chave atual) NAO marca proposta de elegibilidade como aprovada | 
+ok    | 067 | BY15 coletor NAO marca contrapartida estruturada como aprovada, mesmo informando um curador como revisor | 
+ok    | 068 | BY16 coletor NAO altera, NAO reabre e NAO apaga proposta ja decidida | 
+ok    | 069 | BY17 edital com proposta decidida nao e excluido, nem pelo coletor (a decisao nao some por cascata) | 
+ok    | 070 | BY18 segunda barreira (COMMIT): proposta revisada sem registro de decisao correspondente nao fica gravada | 
+ok    | 071 | BY19 ninguem escreve no registro de decisoes pela API: curadora 42501 | 
+ok    | 072 | BY20 usuario comum, visitante e coletor nao executam a decisao de contrapartida | 
+ok    | 073 | BY21 usuario comum autenticado executa mas e recusado pela funcao de contrapartida | 
+ok    | 074 | BY22 Hermes segue criando, enriquecendo e apagando proposta PENDENTE dos dois campos protegidos | 
+ok    | 075 | BY23 a tela de curadoria atual segue aprovando os demais campos e a contrapartida legada, como hoje | 
+ok    | 076 | EV1 coletor (chave atual) NAO acrescenta evidencia a classificacao confirmada | 
+ok    | 077 | EV2 (preparo) coletor propoe classificacao na matriz com DUAS evidencias, ainda sem revisao | 
+ok    | 078 | EV3 decidir sem declarar a conferencia das evidencias ja juntadas pela coleta e recusado | 
+ok    | 079 | EV4 declarar numero diferente do que existe tambem e recusado | 
+ok    | 080 | EV5 coletor junta uma 3a evidencia depois que a curadora viu duas: a decisao com "2 conferidas" e recusada | 
+ok    | 081 | EV6 com as 2 evidencias previas conferidas: classificacao confirmada e a decisao guarda as 3 evidencias (2 da coleta, 1 da proposta) | 
+ok    | 082 | EV7 depois de confirmada, o coletor nao junta evidencia nem altera a classificacao | 
+ok    | 083 | EV8 coletor segue juntando evidencia a classificacao ainda PROPOSTA (fica aguardando revisao) | 
+ok    | 084 | LACUNA-S1 sessao valida de um curador e indistinguivel no banco: risco de credencial administrativa de contas, nao testada para obter sessao | 
+ok    | 085 | LACUNA-C1 (depende da fase C) com a chave atual o coletor AINDA marca como aprovada proposta dos DEMAIS campos (ex.: contrapartida legada) | 
+ok    | 086 | LACUNA-C3 (depende da fase C) com a chave atual o coletor AINDA reescreve o texto de proposta pendente e le tudo; por isso toda proposta passa por revisao humana | 
+ok    | 087 | LACUNA-C-DOC chave atual ainda permite alterar metadados do documento referenciado por evidencia confirmada (a evidencia e o registro de decisao nao mudam) | 
+ok    | 088 | TE1 vocabulario: so "nacional" e siglas de UF sao reconhecidos; o resto e desconhecido | 
+ok    | 089 | TE2 proposta real diz "Todo Brasil" sem evidencia de territorio: aprovada, o territorio fica DESCONHECIDO e o texto declarado e preservado | 
+ok    | 090 | TE3 curadora informa "nacional" sem evidencia explicita de territorio: recusado | 
+ok    | 091 | TE4 "nacional" com evidencia explicita (aspecto territorio) e gravado, e a evidencia fica vinculada | 
+ok    | 092 | TE5 restricao por papel preservada: coexecutora restrita ao ES (com evidencia) nao muda a proponente do mesmo edital, que segue desconhecida | 
+ok    | 093 | TE6 territorio em texto livre que o banco nao reconhece e recusado na correcao (nao vira nacional nem some em silencio) | 
+ok    | 094 | TE7 a regra vale no banco, nao so na funcao: classificacao confirmada com territorio e sem evidencia de territorio e desfeita no COMMIT | 
+ok    | 095 | TE8 texto livre nao entra na coluna de filtro, nem como proposta do coletor | 
+ok    | 096 | TE9 proposta que traz a propria evidencia de territorio (formato futuro do coletor) e aprovada como nacional | 
+ok    | 097 | TE10 evidencia de territorio nao substitui a evidencia de elegibilidade | 
+ok    | 098 | TE11 usuario comum nao ve territorio proposto: so a matriz confirmada de edital publicado, onde o territorio e nulo (desconhecido) | 
+ok    | 099 | TE12 qualquer evidencia rotulada como territorio nao autoriza nacional: o trecho deve declarar nacional ou qualquer UF | 
+ok    | 100 | MA1 aprovar proposta real: as condicoes aplicaveis da proposta ficam na matriz, item a item | 
+ok    | 101 | MA2 cooperativa do Anexo 7 corrigida: identificacao, condicao, condicoes aplicaveis e a evidencia do Anexo 7 ficam na matriz | 
+ok    | 102 | MA3 a correcao so muda o que a curadora informou: nada do resto da proposta se perde | 
+ok    | 103 | MA4 dois participantes "outra" diferentes no mesmo edital, papel e natureza coexistem; o mesmo participante nao se repete | 
+ok    | 104 | MA5 "outra" nao e confirmada sem identificacao, nem por gravacao interna | 
+ok    | 105 | MA6 evidencias de condicao e de identificacao entram com o aspecto proprio; lista de condicoes invalida e recusada | 
+ok    | 106 | CP1 aprovar contrapartida vigente real: status, revisor e data no oe_extracao; texto intocado; nulos e lacuna preservados; decisao registrada; nenhuma estrutura paralela | 
+ok    | 107 | CP2 sem declarar a conferencia dos documentos e das pendencias, nao aprova | 
+ok    | 108 | CP3 proposta SUPERADA nao e aprovada, corrigida nem rejeitada: as 7 superadas reais sao recusadas nas tres decisoes | 
+ok    | 109 | CP4 zero, texto e negativo nao entram no lugar de numero desconhecido | 
+ok    | 110 | CP5 lacuna declarada nao e apagada sem a evidencia nova que a resolve | 
+ok    | 111 | CP6 lacuna dos limites nao e apagada sem a evidencia dos limites (edital FINEP-1171625) | 
+ok    | 112 | CP7 corrigir com a evidencia nova: status editado, so o campo corrigido muda, os demais nulos continuam nulos e o texto original fica no registro da decisao | 
+ok    | 113 | CP8 a correcao nao reabre proposta como superada nem troca o formato | 
+ok    | 114 | CP9 evidencia com documento de OUTRO edital e recusada | 
+ok    | 115 | CP10 sem nenhuma evidencia com documento real do edital, nao aprova | 
+ok    | 116 | CP11 rejeitar com motivo: descartada, texto preservado, decisao registrada; sem motivo e recusado | 
+ok    | 117 | CP12 a mesma contrapartida nao e decidida duas vezes | 
+ok    | 118 | CP13 cada funcao decide so o seu campo: contrapartida legada e elegibilidade sao recusadas aqui | 
+ok    | 119 | CP14 as 7 vigentes reais sao aprovadas uma a uma, independentes da elegibilidade; as 22 propostas de elegibilidade seguem pendentes | 
+ok    | 120 | CP15 usuario comum nao le o registro de decisoes de contrapartida nem as propostas | 
+ok    | 121 | CP16 proposta superada nao e reaberta por troca do JSON nem por apagar e recriar, inclusive pelo coletor atual | 
+ok    | 122 | PR7 depois de todos os testes, as 22 + 14 + 57 linhas originais seguem identicas | 
+ok    | 123 | RA1 apos reverter: nenhuma tabela, coluna ou funcao da fase A | 
+ok    | 124 | RA2 apos reverter: as 22 + 14 + 57 linhas e as demais tabelas seguem identicas ao estado anterior a migracao | 
+ok    | 125 | RA3 apos reverter: vocabulario de restricao_ies original (com somente_publicas, sem pendente_conflito) | 
+ok    | 126 | RA4 backup guarda classificacoes, evidencias, decisoes e historico | 
+ok    | 127 | RA5 backup fora do alcance de usuario autenticado | 
+ok    | 128 | RA6 propostas decididas antes da reversao continuam com a decisao humana (aprovado), nao voltam sozinhas a pendente | 
+ok    | 129 | RA7 Hermes continua gravando proposta depois da reversao | 
+-----
+129 de 129 testes de comportamento passaram
+etapas de ambiente com falha: 0
+
+REGRESSAO A+B+C SOMENTE ISOLADA
+PostgreSQL de teste: 17.12
+ok    | AMBIENTE espelho do banco de producao criado
+ok    | AMBIENTE arnes de teste
+ok    | AMBIENTE copia de seguranca previa conferida
+ok    | AMBIENTE FASE A aplicada
+ok    | AMBIENTE FASE A reexecutada (idempotencia)
+ok    | AMBIENTE FASE B aplicada
+ok    | AMBIENTE FASE B reexecutada (idempotencia)
+ok    | AMBIENTE FASE C aplicada
+ok    | AMBIENTE FASE C reexecutada (idempotencia)
+ok    | AMBIENTE testes de comportamento executados
+ok    | AMBIENTE R1 reversao PARA quando ha linhas de etapa em oe_rodada
+ok    | AMBIENTE reversao aplicada
+ok    | AMBIENTE reversao reexecutada (idempotencia)
+ok    | AMBIENTE conferencias pos-reversao
+ok    | AMBIENTE nova copia de seguranca conferida
+ok    | AMBIENTE FASE A reaplicada depois da reversao
+ok    | AMBIENTE FASE B reaplicada
+ok    | AMBIENTE FASE C reaplicada
+-----
+ok    | 001 | T1 IES sem fins permitida e IES com fins proibida, mesmo edital e papel | 
+ok    | 002 | T1 as duas linhas de IES coexistem com estados diferentes | 
+ok    | 003 | T1b chave unica rejeita duplicata | 
+ok    | 004 | V1 ICT publica e ICT privada sem fins lucrativos sao aceitas | 
+ok    | 005 | V2 ICT privada com fins lucrativos e rejeitada pela curadoria | 
+ok    | 006 | V2 nem como vedacao do edital (proibido) a combinacao e aceita | 
+ok    | 007 | V2 ICT com fins lucrativos rejeitada para o agente (service_role) | 
+ok    | 008 | V2 ICT com fins lucrativos rejeitada para o coletor | 
+ok    | 009 | V2 ICT com fins lucrativos rejeitada ate na manutencao (postgres) | 
+ok    | 010 | V2 o check tambem barra, mesmo com o trigger desligado | 
+ok    | 011 | V2 a mensagem de erro cita a lei e orienta o que fazer | 
+ok    | 012 | V3 nomenclatura ambigua: ICT de natureza desconhecida entra como proposta, com o trecho original | 
+ok    | 013 | V3 ICT de natureza desconhecida NAO pode ser confirmada | 
+ok    | 014 | V3 a pendencia de publicacao nomeia a ICT de natureza desconhecida | 
+ok    | 015 | V3 a evidencia original da proposta ambigua nao pode ser apagada | 
+ok    | 016 | V4 empresa privada com fins lucrativos e o padrao e pode ser confirmada | 
+ok    | 017 | V4 chamada empresarial NAO concede elegibilidade a IES: nenhuma linha de IES proponente nasce | 
+ok    | 018 | V4 empresa com natureza fora do padrao NAO e confirmada sem evidencia expressa | 
+ok    | 019 | V4 empresa publica e confirmada quando o documento a define expressamente | 
+ok    | 020 | V5 tipo, natureza e papel sao independentes: a mesma IES com fins lucrativos tem respostas diferentes por papel | 
+ok    | 021 | I1 edital que so admite ICT: IES com fins lucrativos fica incompativel_juridicamente, nao proibido | 
+ok    | 022 | I2 incompatibilidade juridica sem o trecho que exige a categoria e bloqueada | 
+ok    | 023 | I3 incompatibilidade juridica com forma proibida e bloqueada (proibida e so vedacao declarada) | 
+ok    | 024 | I3 incompatibilidade juridica com forma direta e bloqueada | 
+ok    | 025 | I4 ICT com fins lucrativos continua rejeitada, tambem como incompativel_juridicamente | 
+ok    | 026 | I5 o coletor propoe incompatibilidade juridica com evidencia, sem confirmar | 
+ok    | 027 | I6 incompatibilidade juridica confirmada pela curadoria nao bloqueia a publicacao | 
+ok    | 028 | I7 incompatibilidade juridica NAO entra no campo publicado restricao_ies (vocabulario do contrato 3.5) | 
+ok    | 029 | Estado afirmativo sem evidencia e bloqueado | 
+ok    | 030 | T2 conflito com 1 evidencia divergente e bloqueado | 
+ok    | 031 | T2 conflito com a MESMA evidencia repetida e bloqueado | 
+ok    | 032 | T2 conflito com 2 evidencias divergentes de origens distintas e aceito | 
+ok    | 033 | proibido com forma condicionada e bloqueado | 
+ok    | 034 | permitido com forma proibida e bloqueado | 
+ok    | 035 | condicionado sem condicao e bloqueado | 
+ok    | 036 | nao_informado com forma afirmativa e bloqueado | 
+ok    | 037 | evidencia sem documento e sem URL e bloqueada | 
+ok    | 038 | evidencia sem trecho e bloqueada | 
+ok    | 039 | evidencia com documento de OUTRO edital e bloqueada | 
+ok    | 040 | trecho integral com mais de 200 caracteres e aceito | 
+ok    | 041 | T3 etapa vinculada a rodada do mesmo edital | 
+ok    | 042 | T3 etapa apontando rodada de OUTRO edital e bloqueada | 
+ok    | 043 | T3 etapa apontando para outra etapa e bloqueada | 
+ok    | 044 | T3 etapa sem tipo e bloqueada | 
+ok    | 045 | T3 rodada com etapas nao pode virar etapa | 
+ok    | 046 | T3b data oficial separada do instante convertido | 
+ok    | 047 | T4 prazo desconhecido com hora preenchida e bloqueado | 
+ok    | 048 | T4 prazo confirmado sem hora declarada e bloqueado | 
+ok    | 049 | T4 prazo sem hora fica como desconhecido | 
+ok    | 050 | T4 conflito de fuso guarda hora declarada e fuso de origem | 
+ok    | 051 | valor de rodada negativo e bloqueado | 
+ok    | 052 | S1 usuario comum NAO cria classificacao | 
+ok    | 053 | S2 usuario comum NAO altera nem confirma classificacao | 
+ok    | 054 | S2 a linha continua proibida depois da tentativa | 
+ok    | 055 | S3 usuario comum NAO cria evidencia | 
+ok    | 056 | S4 visitante sem login nao tem acesso algum | 
+ok    | 057 | S5 ninguem autenticado apaga classificacao | 
+ok    | 058 | S6 ninguem autenticado escreve no historico | 
+ok    | 059 | S7 curadora confirma e o banco carimba o PROPRIO usuario | 
+ok    | 060 | S8 identidade da classificacao nao muda | 
+ok    | 061 | S9 historico guarda criacao e confirmacao, com executor e aprovador | 
+ok    | 062 | S10 usuario comum ve so o confirmado de edital PUBLICADO | 
+ok    | 063 | S10 (confirmacao da linha publica pela curadora) | 
+ok    | 064 | S10 leitura do usuario comum | 
+ok    | 065 | A1 service_role NAO confirma classificacao, mesmo informando um humano | 
+ok    | 066 | A2 service_role NAO altera classificacao confirmada | 
+ok    | 067 | A3 service_role NAO apaga evidencia | 
+ok    | 068 | A4 service_role NAO apaga classificacao | 
+ok    | 069 | A5 service_role propoe classificacao e junta evidencia | 
+ok    | 070 | A6 edital com evidencia vinculada nao e excluido | 
+ok    | 071 | C1 coletor atualiza campo factual (titulo) | 
+ok    | 072 | C2 coletor NAO escreve status_curadoria | 
+ok    | 073 | C3 coletor NAO escreve objetivo | 
+ok    | 074 | C4 coletor NAO escreve restricao_ies | 
+ok    | 075 | C5 coletor NAO apaga edital | 
+ok    | 076 | C6 coletor cria ficha como rascunho | 
+ok    | 077 | C7 coletor NAO cria ficha ja publicada | 
+ok    | 078 | C8 coletor NAO cria ficha com campo de curadoria preenchido | 
+ok    | 079 | C9 coletor registra proposta pendente em oe_extracao | 
+ok    | 080 | C10 coletor NAO cria proposta ja aprovada | 
+ok    | 081 | C11 coletor NAO aprova a propria proposta | 
+ok    | 082 | C12 coletor propoe classificacao com evidencia | 
+ok    | 083 | C13 coletor NAO confirma classificacao | 
+ok    | 084 | C14 coletor NAO altera classificacao confirmada | 
+ok    | 085 | C15 coletor NAO troca valor ja confirmado | 
+ok    | 086 | C16 coletor atualiza valor ainda nao confirmado | 
+ok    | 087 | C17 coletor NAO le tabelas fora do Operon (profiles) | 
+ok    | 088 | C18 coletor atualiza o estado da fonte | 
+ok    | 089 | C19 coletor NAO renomeia a fonte | 
+ok    | 090 | C20 coletor grava rodada e documento | 
+ok    | 091 | C21 futura fase C: coletor NAO junta evidencia a matriz confirmada (trigger da fase A vale para o papel futuro) | 
+ok    | 092 | LACUNA-C-DOC futura fase C ainda permite alterar metadados de documento oficial ja referenciado pela matriz confirmada; exige versionamento imutavel no coletor | 
+ok    | 093 | C22 futura fase C: coletor NAO executa as duas funcoes de decisao | 
+ok    | 094 | P1 publicar com conflito documental aberto e bloqueado | 
+ok    | 095 | P1 a mensagem lista o conflito e a classificacao nao revisada | 
+ok    | 096 | P2 publicar com restricao_ies = pendente_conflito e bloqueado | 
+ok    | 097 | P3 publicar com proposta de restricao pendente e bloqueado | 
+ok    | 098 | P4 publicar com restricao_ies vazio quando o documento trata do tema e bloqueado | 
+ok    | 099 | P5 o bloqueio vale tambem para o agente (service_role) | 
+ok    | 100 | P6 edital sem pendencias e publicado | 
+ok    | 101 | P7 ficha JA publicada com pendencia continua publicada e editavel | 
+ok    | 102 | T7 objetivo curado, status e restricao originais preservados | 
+ok    | 103 | T7 rodadas e seguidores pre-existentes preservados | 
+ok    | 104 | T7b pendente_conflito aceito | 
+ok    | 105 | T7b somente_publicas continua aceito | 
+ok    | 106 | T7b valor invalido continua rejeitado | 
+ok    | 107 | T9 seguir duas vezes o mesmo edital nao duplica | 
+ok    | 108 | T9 deixar de seguir e seguir de novo | 
+ok    | 109 | R2 apos reverter: nenhuma tabela, coluna, funcao ou politica da v2.1 | 
+ok    | 110 | R3 apos reverter: editais, rodadas, documentos e seguidores preservados | 
+ok    | 111 | R4 apos reverter: vocabulario original, COM somente_publicas e sem pendente_conflito | 
+ok    | 112 | R5 backup guardado: classificacoes, evidencias, historico e colunas de rodada | 
+ok    | 113 | R6 backup fora do alcance de usuario autenticado | 
+ok    | 114 | R7 coletor sem privilegio algum depois da reversao | 
+-----
+114 de 114 testes de comportamento passaram
+etapas de ambiente com falha: 0

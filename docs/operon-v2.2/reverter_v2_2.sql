@@ -61,7 +61,7 @@ revoke all on schema oe_backup_v2_2 from public, anon, authenticated, service_ro
 
 do $$
 declare
-  v_sufixo text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS');
+  v_sufixo text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS_US') || '_' || substring(replace(gen_random_uuid()::text,'-','') from 1 for 8);
   t text; n bigint;
 begin
   foreach t in array array['oe_elegibilidade','oe_elegibilidade_evidencia','oe_elegibilidade_historico','oe_proposta_decisao','oe_elegibilidade_decisao'] loop

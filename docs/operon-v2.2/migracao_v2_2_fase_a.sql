@@ -19,7 +19,7 @@
 --   [RF-06] a migração trava as escritas, exige cópia de segurança conferida e idêntica aos dados
 --           do momento, e se desfaz sozinha se alguma linha existente mudar.
 -- Em relação à versão anterior da fase A definitiva:
---   [FA-01] decisão humana atômica: função oe_eleg_decidir + tabela oe_elegibilidade_decisao
+--   [FA-01] decisão humana atômica: função oe_eleg_decidir + registro de decisão
 --   [FA-02] "análise pendente" não pode ser confirmada (antes só a tela impedia)
 --   [FA-03] verificação prévia das colunas de oe_extracao usadas pela decisão
 -- A fase A NÃO cria trigger em oe_edital, oe_documento ou oe_evento, NÃO ativa o bloqueio de
@@ -234,6 +234,20 @@ create table if not exists public.oe_elegibilidade (
     or (status = 'proposto'   and confirmado_por is null     and confirmado_em is null))
 );
 
+-- Privilégios e RLS no mesmo bloco da criação (default privileges da produção são amplos).
+revoke all on public.oe_elegibilidade from public, anon, authenticated, service_role;
+grant select, insert, update on public.oe_elegibilidade to authenticated, service_role;
+alter table public.oe_elegibilidade enable row level security;
+drop policy if exists oe_eleg_leitura on public.oe_elegibilidade;
+create policy oe_eleg_leitura on public.oe_elegibilidade for select to authenticated
+  using (public.oe_is_curador() or (status='confirmado' and exists
+    (select 1 from public.oe_edital e where e.id=oe_elegibilidade.edital_id and e.status_curadoria='publicado')));
+drop policy if exists oe_eleg_curadoria on public.oe_elegibilidade;
+create policy oe_eleg_curadoria on public.oe_elegibilidade for insert to authenticated with check(public.oe_is_curador());
+drop policy if exists oe_eleg_curadoria_upd on public.oe_elegibilidade;
+create policy oe_eleg_curadoria_upd on public.oe_elegibilidade for update to authenticated
+  using(public.oe_is_curador()) with check(public.oe_is_curador());
+
 comment on table public.oe_elegibilidade is
   'Elegibilidade por participante, papel e natureza (Contrato de Dados v2.2). '
   'status=confirmado so pela curadoria humana autenticada: confirmado_por e confirmado_em sao '
@@ -351,6 +365,15 @@ create table if not exists public.oe_elegibilidade_evidencia (
     documento_id is not null or coalesce(btrim(url),'') <> ''),
   constraint oe_eleg_evid_trecho_ok check (coalesce(btrim(trecho),'') <> '')
 );
+revoke all on public.oe_elegibilidade_evidencia from public, anon, authenticated, service_role;
+grant select, insert on public.oe_elegibilidade_evidencia to authenticated, service_role;
+alter table public.oe_elegibilidade_evidencia enable row level security;
+drop policy if exists oe_eleg_evid_leitura on public.oe_elegibilidade_evidencia;
+create policy oe_eleg_evid_leitura on public.oe_elegibilidade_evidencia for select to authenticated
+  using(exists(select 1 from public.oe_elegibilidade g where g.id=oe_elegibilidade_evidencia.elegibilidade_id));
+drop policy if exists oe_eleg_evid_curadoria on public.oe_elegibilidade_evidencia;
+create policy oe_eleg_evid_curadoria on public.oe_elegibilidade_evidencia for insert to authenticated with check(public.oe_is_curador());
+
 -- [RF-03][RF-04] a que aspecto da classificação a evidência corresponde
 alter table public.oe_elegibilidade_evidencia add column if not exists aspecto text not null default 'elegibilidade';
 alter table public.oe_elegibilidade_evidencia drop constraint if exists oe_eleg_evid_aspecto_ok;
@@ -485,6 +508,13 @@ begin
                                     when 'DELETE' then array[old.elegibilidade_id]
                                     else array[old.elegibilidade_id, new.elegibilidade_id] end) loop
     select status into v_st from public.oe_elegibilidade where id = v_id for share;
+    -- FOR SHARE também aplica a política de UPDATE: na fase C ela só deixa travar propostas.
+    -- Depois de esperar a trava, releia pela política de SELECT; confirmado não pode virar
+    -- "invisível" para esta validação e assim deixar passar uma evidência da coleta.
+    select status into v_st from public.oe_elegibilidade where id = v_id;
+    if v_st is null then
+      raise exception 'Classificacao nao encontrada ou sem permissao para juntar evidencia.' using errcode='42501';
+    end if;
     if v_st = 'confirmado' then
       raise exception 'Classificacao confirmada pela curadoria: evidencia so entra por decisao humana (oe_eleg_decidir).'
         using errcode = '42501';
@@ -537,6 +567,11 @@ begin
     raise exception 'Elegibilidade %: territorio "%" sem evidencia explicita (aspecto = territorio). Sem ela o territorio fica vazio, que significa desconhecido.', _id, v_terr
       using errcode = '23514';
   end if;
+  if v_status = 'confirmado' and v_terr = 'nacional' and not exists (
+    select 1 from public.oe_elegibilidade_evidencia e where e.elegibilidade_id=_id and aspecto='territorio'
+      and trecho ~* '(abrang[eê]ncia nacional|todo (o )?(territ[oó]rio nacional|brasil)|qualquer (uf|unidade da federa[cç][aã]o|estado)|todas (as )?(ufs|unidades da federa[cç][aã]o|estados))') then
+    raise exception 'Elegibilidade %: nenhuma evidencia declara abrangencia nacional ou participacao de qualquer UF.',_id using errcode='23514';
+  end if;
   -- [RF-04] "outra" confirmada mantém a evidência que a identifica
   if v_status = 'confirmado' and v_tipo = 'outra' and v_tot < 1 then
     raise exception 'Elegibilidade %: participante "outra" confirmado sem nenhuma evidencia.', _id
@@ -587,6 +622,12 @@ create table if not exists public.oe_elegibilidade_historico (
   aprovado_por     uuid,          -- curador humano, quando a gravação é uma confirmação
   ocorrido_em      timestamptz not null default now()
 );
+revoke all on public.oe_elegibilidade_historico from public, anon, authenticated, service_role;
+grant select on public.oe_elegibilidade_historico to authenticated, service_role;
+alter table public.oe_elegibilidade_historico enable row level security;
+drop policy if exists oe_eleg_hist_leitura on public.oe_elegibilidade_historico;
+create policy oe_eleg_hist_leitura on public.oe_elegibilidade_historico for select to authenticated using(public.oe_is_curador());
+
 create index if not exists oe_eleg_hist_eleg_idx on public.oe_elegibilidade_historico (elegibilidade_id, ocorrido_em desc);
 create index if not exists oe_eleg_hist_edital_idx on public.oe_elegibilidade_historico (edital_id);
 
@@ -648,6 +689,12 @@ create table if not exists public.oe_proposta_decisao (
   constraint oe_proposta_decisao_motivo_ok check (
     decisao = 'aprovar' or char_length(btrim(coalesce(motivo,''))) >= 10)
 );
+revoke all on public.oe_proposta_decisao from public, anon, authenticated, service_role;
+grant select on public.oe_proposta_decisao to authenticated, service_role;
+alter table public.oe_proposta_decisao enable row level security;
+drop policy if exists oe_proposta_decisao_leitura on public.oe_proposta_decisao;
+create policy oe_proposta_decisao_leitura on public.oe_proposta_decisao for select to authenticated using(public.oe_is_curador());
+
 create index if not exists oe_proposta_decisao_edital_idx on public.oe_proposta_decisao (edital_id);
 create index if not exists oe_proposta_decisao_eleg_idx   on public.oe_proposta_decisao (elegibilidade_id);
 comment on table public.oe_proposta_decisao is
@@ -693,9 +740,19 @@ declare
   v_manut   boolean;
   v_fluxo   boolean;
   c_prot    constant text[] := array['elegibilidade_participante','contrapartida_estruturada'];
+  v_ant     jsonb;
 begin
   v_manut := v_interno and v_uid is null;
   v_fluxo := v_interno and v_uid is not null and coalesce(public.oe_is_curador(), false);
+
+  -- [RF-05] histórico superado não é reaberto pelo coletor nem pela curadoria, nem se apaga
+  -- para recriar a mesma proposta sem a marca de superação.
+  if tg_op in ('UPDATE','DELETE') and old.campo='contrapartida_estruturada' and not v_manut then
+    begin v_ant := old.valor::jsonb; exception when others then v_ant := null; end;
+    if v_ant->>'superado' = 'true' then
+      raise exception 'Proposta superada e historico imutavel: revise a sucessora, nao reabra nem apague esta proposta.' using errcode='42501';
+    end if;
+  end if;
 
   if tg_op in ('UPDATE','DELETE') and old.campo = any (c_prot) and old.status <> 'pendente' and not v_manut then
     raise exception 'Proposta ja decidida pela curadoria (%): nao pode ser alterada nem apagada.', old.status
@@ -811,7 +868,7 @@ begin
   end if;
   if p.status <> 'pendente' then
     raise exception 'Proposta ja revisada (status %): uma proposta e decidida uma unica vez.', p.status
-      using errcode = '55000';
+      using errcode = 'PT409';
   end if;
   if _decisao in ('corrigir','rejeitar') and char_length(coalesce(v_motivo,'')) < 10 then
     raise exception 'Informe o motivo da decisao (ao menos 10 caracteres).' using errcode = '22023';
@@ -934,6 +991,18 @@ begin
     end if;
   else
     v_terr := public.oe_territorio_normaliza(v_prop->>'territorio');
+  end if;
+  -- [RF-03] marcar qualquer trecho como "territorio" não basta para autorizar nacional.
+  -- O trecho deve declarar abrangência nacional ou participação em qualquer UF. O banco
+  -- valida essa declaração; a leitura contextual do documento continua sendo humana.
+  if v_terr = 'nacional' and not exists (
+       select 1 from jsonb_array_elements(v_evs) e
+        where e->>'aspecto' = 'territorio' and e->>'trecho' ~* '(abrang[eê]ncia nacional|todo (o )?(territ[oó]rio nacional|brasil)|qualquer (uf|unidade da federa[cç][aã]o|estado)|todas (as )?(ufs|unidades da federa[cç][aã]o|estados))') then
+    if v_terr_expl then
+      raise exception 'O trecho nao declara abrangencia nacional nem participacao de qualquer UF. Nao autoriza territorio nacional.' using errcode='23514';
+    end if;
+    v_terr := null;
+    v_terr_sem_ev := true;
   end if;
   if v_terr is not null and not exists (
        select 1 from jsonb_array_elements(v_evs) e
@@ -1059,7 +1128,7 @@ begin
   end if;
   if p.status <> 'pendente' then
     raise exception 'Proposta ja revisada (status %): uma proposta e decidida uma unica vez.', p.status
-      using errcode = '55000';
+      using errcode = 'PT409';
   end if;
 
   begin v_orig := p.valor::jsonb; exception when others then v_orig := null; end;
@@ -1068,7 +1137,7 @@ begin
   -- proposta superada é histórico: nenhuma decisão a reabre como vigente
   if v_orig->'superado' = 'true'::jsonb or v_orig->>'superado' = 'true' then
     raise exception 'Proposta superada (historico): nao pode ser revisada como vigente. Revise a proposta sucessora%.',
-      coalesce(' ' || nullif(v_orig->>'sucessora_id',''), '') using errcode = '55000';
+      coalesce(' ' || nullif(v_orig->>'sucessora_id',''), '') using errcode = 'PT409';
   end if;
   if _decisao in ('corrigir','rejeitar') and char_length(coalesce(v_motivo,'')) < 10 then
     raise exception 'Informe o motivo da decisao (ao menos 10 caracteres).' using errcode = '22023';

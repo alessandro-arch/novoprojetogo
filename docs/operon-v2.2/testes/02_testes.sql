@@ -1,6 +1,18 @@
 -- Testes de comportamento da v2.2 (fases A, B e C aplicadas). Banco isolado.
 \set ON_ERROR_STOP on
 begin;
+-- Helper só de TESTE: as confirmações das regressões também passam pelo fluxo obrigatório.
+-- Cria uma proposta sintética a partir da classificação proposta e confirma pela RPC real.
+create or replace function t.confirmar(_id uuid) returns void language plpgsql as $$
+declare g public.oe_elegibilidade%rowtype; x uuid; n int;
+begin
+  select * into g from public.oe_elegibilidade where id=_id;
+  select count(*) into n from public.oe_elegibilidade_evidencia where elegibilidade_id=_id;
+  insert into public.oe_extracao(edital_id,campo,valor,confianca)
+  values(g.edital_id,'elegibilidade_participante',to_jsonb(g)::text,'alta') returning id into x;
+  perform public.oe_eleg_decidir(x,'aprovar',null,null,null,n);
+end $$;
+grant execute on function t.confirmar(uuid) to authenticated;
 
 -- ---------- T1 · naturezas diferentes, mesmo edital e papel (IES: as três naturezas são válidas) ----------
 select t.caso('T1 IES sem fins permitida e IES com fins proibida, mesmo edital e papel', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
@@ -50,7 +62,7 @@ select t.caso('V3 nomenclatura ambigua: ICT de natureza desconhecida entra como 
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-0000000000d1','4.2','Research and technology organisations, including private RTOs, are eligible.');
   select t.exige((select count(*) from oe_elegibilidade_evidencia where elegibilidade_id='00000000-0000-0000-0000-000000000204' and trecho like 'Research and technology%') = 1) $q$, true);
 select t.caso('V3 ICT de natureza desconhecida NAO pode ser confirmada', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000204' $q$);
+  select t.confirmar('00000000-0000-0000-0000-000000000204') $q$);
 select t.caso('V3 a pendencia de publicacao nomeia a ICT de natureza desconhecida', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select t.exige(array_to_string(oe_pendencias_publicacao('00000000-0000-0000-0000-0000000000e1'), ' ') like '%ICT com natureza desconhecida%') $q$);
 select t.caso('V3 a evidencia original da proposta ambigua nao pode ser apagada', '42501', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
@@ -58,17 +70,17 @@ select t.caso('V3 a evidencia original da proposta ambigua nao pode ser apagada'
 select t.caso('V4 empresa privada com fins lucrativos e o padrao e pode ser confirmada', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-0000000000e1','empresa','proponente','privada_com_fins_lucrativos','permitido','direta');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-0000000000d1','2.1','Sao elegiveis empresas brasileiras');
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000205' $q$, true);
+  select t.confirmar('00000000-0000-0000-0000-000000000205') $q$, true);
 select t.caso('V4 chamada empresarial NAO concede elegibilidade a IES: nenhuma linha de IES proponente nasce', 'ok', 'postgres', null, $q$
   select t.exige((select count(*) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='ies' and papel='proponente' and estado in ('permitido','condicionado')) = 0);
   select t.exige((select count(*) from oe_elegibilidade where edital_id='00000000-0000-0000-0000-0000000000e1' and tipo_participante='empresa' and papel='proponente' and status='confirmado') = 1) $q$);
 select t.caso('V4 empresa com natureza fora do padrao NAO e confirmada sem evidencia expressa', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000e1','empresa','coexecutora','publica','nao_informado');
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000206' $q$);
+  select t.confirmar('00000000-0000-0000-0000-000000000206') $q$);
 select t.caso('V4 empresa publica e confirmada quando o documento a define expressamente', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000e1','empresa','coexecutora','publica','permitido','direta');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-0000000000d1','2.2','Empresas publicas e sociedades de economia mista podem ser coexecutoras');
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000206' $q$);
+  select t.confirmar('00000000-0000-0000-0000-000000000206') $q$);
 select t.caso('V5 tipo, natureza e papel sao independentes: a mesma IES com fins lucrativos tem respostas diferentes por papel', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado, forma, condicao) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000e1','ies','parceira','privada_com_fins_lucrativos','condicionado','condicionada','Sem repasse de recursos');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, item, trecho) values ('00000000-0000-0000-0000-000000000207','00000000-0000-0000-0000-0000000000d1','3.4','Instituicoes com fins lucrativos podem ser parceiras, sem repasse');
@@ -95,7 +107,7 @@ select t.caso('I5 o coletor propoe incompatibilidade juridica com evidencia, sem
 select t.caso('I6 incompatibilidade juridica confirmada pela curadoria nao bloqueia a publicacao', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000303','00000000-0000-0000-0000-0000000000e3','ies','executora','privada_com_fins_lucrativos','incompativel_juridicamente');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, url, item, trecho) values ('00000000-0000-0000-0000-000000000303','https://exemplo.test/cnpq27.pdf','3.1','Poderao ser executoras as ICT');
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000303';
+  select t.confirmar('00000000-0000-0000-0000-000000000303');
   update oe_edital set restricao_ies='outra', status_curadoria='publicado' where id='00000000-0000-0000-0000-0000000000e3';
   select t.exige((select status_curadoria from oe_edital where id='00000000-0000-0000-0000-0000000000e3') = 'publicado') $q$);
 select t.caso('I7 incompatibilidade juridica NAO entra no campo publicado restricao_ies (vocabulario do contrato 3.5)', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
@@ -180,7 +192,8 @@ select t.caso('S6 ninguem autenticado escreve no historico', '42501', 'authentic
 
 -- ---------- Segurança · curadoria humana ----------
 select t.caso('S7 curadora confirma e o banco carimba o PROPRIO usuario', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
-  update oe_elegibilidade set status='confirmado', confirmado_por='00000000-0000-0000-0000-00000000c002', confirmado_em='2000-01-01' where id in ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000102');
+  select t.confirmar('00000000-0000-0000-0000-000000000101');
+  select t.confirmar('00000000-0000-0000-0000-000000000102');
   select t.exige((select bool_and(confirmado_por = '00000000-0000-0000-0000-00000000c001' and confirmado_em > now() - interval '1 minute') from oe_elegibilidade where id in ('00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000102'))) $q$, true);
 select t.caso('S8 identidade da classificacao nao muda', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   update oe_elegibilidade set natureza='publica' where id='00000000-0000-0000-0000-000000000101' $q$);
@@ -192,7 +205,7 @@ select t.caso('S10 usuario comum ve so o confirmado de edital PUBLICADO', 'ok', 
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values
     ('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000e2','ies','proponente','publica','nao_informado'), ('00000000-0000-0000-0000-000000000106','00000000-0000-0000-0000-0000000000e2','ies','proponente','nao_informado','pendente_analise') $q$, true);
 select t.caso('S10 (confirmacao da linha publica pela curadora)', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
-  update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000105' $q$, true);
+  select t.confirmar('00000000-0000-0000-0000-000000000105') $q$, true);
 select t.caso('S10 leitura do usuario comum', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000a001', $q$
   select t.exige((select array_agg(id::text) from oe_elegibilidade) = array['00000000-0000-0000-0000-000000000105'], 'leitura publica fora do esperado') $q$);
 
@@ -232,7 +245,7 @@ select t.caso('C11 coletor NAO aprova a propria proposta', '42501', 'operon_cole
 select t.caso('C12 coletor propoe classificacao com evidencia', 'ok', 'operon_coletor', null, $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-000000000108','00000000-0000-0000-0000-0000000000e1','orgao_publico','parceira','publica','permitido');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, documento_id, trecho) values ('00000000-0000-0000-0000-000000000108','00000000-0000-0000-0000-0000000000d1','orgaos publicos podem ser parceiros') $q$);
-select t.caso('C13 coletor NAO confirma classificacao', '42501', 'operon_coletor', null, $q$ update oe_elegibilidade set status='confirmado' where id='00000000-0000-0000-0000-000000000103' $q$);
+select t.caso('C13 coletor NAO confirma classificacao', '42501', 'operon_coletor', null, $q$ select t.confirmar('00000000-0000-0000-0000-000000000103') $q$);
 select t.caso('C14 coletor NAO altera classificacao confirmada', 'ok', 'operon_coletor', null, $q$
   update oe_elegibilidade set estado='permitido', forma='direta' where id='00000000-0000-0000-0000-000000000102';
   select t.exige((select estado from oe_elegibilidade where id='00000000-0000-0000-0000-000000000102') = 'proibido', 'coletor alterou linha confirmada') $q$);
@@ -246,6 +259,17 @@ select t.caso('C20 coletor grava rodada e documento', 'ok', 'operon_coletor', nu
   insert into oe_documento (edital_id, tipo, rotulo, url) values ('00000000-0000-0000-0000-0000000000e3','edital','Edital','https://exemplo.test/e3.pdf') $q$);
 
 -- ---------- Bloqueio de publicação no banco (FASE B) ----------
+select t.caso('C21 futura fase C: coletor NAO junta evidencia a matriz confirmada (trigger da fase A vale para o papel futuro)', '42501', 'operon_coletor', null, $q$
+  insert into oe_elegibilidade_evidencia(elegibilidade_id,url,trecho) values('00000000-0000-0000-0000-000000000102','https://exemplo.test/tardia.pdf','evidencia sem revisao humana') $q$);
+select t.caso('LACUNA-C-DOC futura fase C ainda permite alterar metadados de documento oficial ja referenciado pela matriz confirmada; exige versionamento imutavel no coletor', 'ok', 'operon_coletor', null, $q$
+  update oe_documento set url='https://exemplo.test/documento-mudado.pdf',hash_sha256=repeat('a',64) where id='00000000-0000-0000-0000-0000000000d1';
+  select t.exige((select url='https://exemplo.test/documento-mudado.pdf' from oe_documento where id='00000000-0000-0000-0000-0000000000d1'));
+  select t.exige((select count(*) from oe_elegibilidade_evidencia where elegibilidade_id='00000000-0000-0000-0000-000000000102' and documento_id='00000000-0000-0000-0000-0000000000d1')=1) $q$);
+
+select t.caso('C22 futura fase C: coletor NAO executa as duas funcoes de decisao', 'ok', 'postgres', null, $q$
+  select t.exige(not has_function_privilege('operon_coletor','public.oe_eleg_decidir(uuid,text,jsonb,jsonb,text,int)','execute')
+    and not has_function_privilege('operon_coletor','public.oe_contrapartida_decidir(uuid,text,jsonb,text,boolean)','execute')) $q$);
+
 select t.caso('P1 publicar com conflito documental aberto e bloqueado', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$ update oe_edital set status_curadoria='publicado' where id='00000000-0000-0000-0000-0000000000e1' $q$);
 select t.caso('P1 a mensagem lista o conflito e a classificacao nao revisada', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select t.exige(array_to_string(oe_pendencias_publicacao('00000000-0000-0000-0000-0000000000e1'), ' ') like '%conflito documental%'

@@ -56,3 +56,5 @@
 - [x] Operon fase A definitiva: SQL com decisão atômica, reversão, conferência de preservação e relatório; 61 testes da fase A sozinha e 111 do pacote completo passaram em banco isolado. Nada executado em produção.
 - [ ] Operon fase A: execução em produção. Bloqueio: só Alessandro executa, após aprovar o relatório.
 - [ ] Operon: ligar a aba Propostas do Hermes à função de decisão. Bloqueio: a função só existe depois da fase A em produção.
+
+- [x] Operon fase A revisão final: SQL com decisão exclusiva, evidências protegidas, território desconhecido, condições e contrapartida persistente; 129 testes SQL, 20 HTTP e dois cenários concorrentes passaram; regressão futura 114 testes; backup/restauração e reversão verificados em banco isolado. Entrega somente SQL, relatório e ordem; nada em produção.

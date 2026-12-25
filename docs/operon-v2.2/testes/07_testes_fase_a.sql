@@ -3,7 +3,7 @@
 \set ON_ERROR_STOP on
 begin;
 create or replace view t.contra as
-  select id, edital_id, status, valor, valor::jsonb as j, coalesce(valor::jsonb->>'superado','') = 'true' as superada
+  select id, edital_id, status, revisado_por, valor, valor::jsonb as j, coalesce(valor::jsonb->>'superado','') = 'true' as superada
     from public.oe_extracao where campo = 'contrapartida_estruturada' and id in (select id from t.ids_antes);
 grant select on t.contra to public;
 
@@ -182,7 +182,7 @@ select t.caso('AT10 ICT privada com fins lucrativos e recusada tambem pela funca
 select t.caso('AT11 natureza nao informada com estado conclusivo e recusada', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select oe_eleg_decidir((select id from t.prop where id in (select id from t.ids_antes) and j->>'estado'='permitido' and j->>'tipo_participante'='empresa' order by id limit 1), 'corrigir',
     '{"tipo_participante":"empresa","papel":"proponente","natureza":"nao_informado","estado":"permitido","forma":"direta"}', null, 'Natureza deixada em branco de proposito') $q$);
-select t.caso('AT12 a mesma proposta nao e decidida duas vezes', '55000', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+select t.caso('AT12 a mesma proposta nao e decidida duas vezes', 'PT409', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select oe_eleg_decidir('00000000-0000-0000-0000-0000000000b2', 'rejeitar', null, null, 'Segunda decisao sobre a mesma proposta') $q$);
 select t.caso('AT13 rejeitar sem motivo e recusado', '22023', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select oe_eleg_decidir((select id from t.prop where id in (select id from t.ids_antes) and status='pendente' order by id limit 1), 'rejeitar') $q$);
@@ -294,7 +294,7 @@ select t.caso('BY22 Hermes segue criando, enriquecendo e apagando proposta PENDE
     ('00000000-0000-0000-0000-0000000000c5','00000000-0000-0000-0000-0000000000e3','elegibilidade_participante','{"tipo_participante":"ies"}','media'),
     ('00000000-0000-0000-0000-0000000000c6','00000000-0000-0000-0000-0000000000e3','contrapartida_estruturada','{"formato":"estruturado_v1"}','media');
   update oe_extracao set valor = '{"tipo_participante":"ies","papel":"executora"}', confianca = 'alta', pagina = 3 where id = '00000000-0000-0000-0000-0000000000c5';
-  update oe_extracao set valor = '{"formato":"estruturado_v1","superado":true}' where id = '00000000-0000-0000-0000-0000000000c6';
+  update oe_extracao set valor = '{"formato":"estruturado_v1","motivo_lacuna":"aguarda anexo"}' where id = '00000000-0000-0000-0000-0000000000c6';
   delete from oe_extracao where id in ('00000000-0000-0000-0000-0000000000c5','00000000-0000-0000-0000-0000000000c6') $q$);
 select t.caso('BY23 a tela de curadoria atual segue aprovando os demais campos e a contrapartida legada, como hoje', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   update oe_extracao set status = 'aprovado', revisado_por = '00000000-0000-0000-0000-00000000c001', revisado_em = now()
@@ -349,13 +349,19 @@ select t.caso('EV7 depois de confirmada, o coletor nao junta evidencia nem alter
 select t.caso('EV8 coletor segue juntando evidencia a classificacao ainda PROPOSTA (fica aguardando revisao)', 'ok', 'service_role', null, $q$
   insert into oe_elegibilidade (id, edital_id, tipo_participante, papel, natureza, estado) values ('00000000-0000-0000-0000-0000000009c2','00000000-0000-0000-0000-0000000000e3','ies','parceira','publica','nao_informado');
   insert into oe_elegibilidade_evidencia (elegibilidade_id, url, trecho) values ('00000000-0000-0000-0000-0000000009c2','https://exemplo.test/e3.pdf','IES parceiras') $q$);
-select t.caso('LACUNA-S1 (so a troca da credencial fecha) quem tem a chave service_role emite sessao em nome de um curador pela API de contas; para o banco e um curador', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+select t.caso('LACUNA-S1 sessao valida de um curador e indistinguivel no banco: risco de credencial administrativa de contas, nao testada para obter sessao', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   select oe_eleg_decidir((select id from t.prop where id in (select id from t.ids_antes) and j->>'tipo_participante'='empresa' and j->>'estado'='permitido' order by id limit 1), 'aprovar') $q$);
 select t.caso('LACUNA-C1 (depende da fase C) com a chave atual o coletor AINDA marca como aprovada proposta dos DEMAIS campos (ex.: contrapartida legada)', 'ok', 'service_role', null, $q$
   update oe_extracao set status = 'aprovado' where id = (select id from oe_extracao where campo = 'contrapartida' and status = 'pendente' order by id limit 1) $q$);
 select t.caso('LACUNA-C3 (depende da fase C) com a chave atual o coletor AINDA reescreve o texto de proposta pendente e le tudo; por isso toda proposta passa por revisao humana', 'ok', 'service_role', null, $q$
   update oe_extracao set valor = '{"estado":"permitido"}' where id = (select id from t.prop where id in (select id from t.ids_antes) order by id limit 1);
   select t.exige((select count(*) from oe_proposta_decisao) >= 1 and (select count(*) from profiles) >= 1, 'leitura') $q$);
+
+select t.caso('LACUNA-C-DOC chave atual ainda permite alterar metadados do documento referenciado por evidencia confirmada (a evidencia e o registro de decisao nao mudam)', 'ok', 'service_role', null, $q$
+  update oe_documento set url='https://exemplo.test/documento-mudado.pdf',hash_sha256=repeat('a',64) where id='00000000-0000-0000-0000-0000000000d3';
+  select t.exige((select url='https://exemplo.test/documento-mudado.pdf' from oe_documento where id='00000000-0000-0000-0000-0000000000d3'));
+  select t.exige((select count(*) from oe_elegibilidade_evidencia where documento_id='00000000-0000-0000-0000-0000000000d3')=1);
+  select t.exige((select count(*) from oe_proposta_decisao where extracao_id='00000000-0000-0000-0000-0000000000b2')=1) $q$);
 
 -- ================= 9. [RF-03] TERRITÓRIO: AUSENTE = DESCONHECIDO =================
 select t.caso('TE1 vocabulario: so "nacional" e siglas de UF sao reconhecidos; o resto e desconhecido', 'ok', 'postgres', null, $q$
@@ -421,6 +427,10 @@ select t.caso('TE10 evidencia de territorio nao substitui a evidencia de elegibi
   select oe_eleg_decidir('00000000-0000-0000-0000-0000000000c9', 'aprovar') $q$);
 select t.caso('TE11 usuario comum nao ve territorio proposto: so a matriz confirmada de edital publicado, onde o territorio e nulo (desconhecido)', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000a001', $q$
   select t.exige((select count(*) = 1 and bool_and(territorio is null and territorio_declarado = 'Todo Brasil') from oe_elegibilidade), 'matriz visivel') $q$);
+
+select t.caso('TE12 qualquer evidencia rotulada como territorio nao autoriza nacional: o trecho deve declarar nacional ou qualquer UF', '23514', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+  select oe_eleg_decidir((select id from t.prop where id in (select id from t.ids_antes) and j->>'tipo_participante'='empresa' and j->>'papel'='proponente' and j->>'estado'='permitido' order by id limit 1),
+    'corrigir', '{"territorio":"nacional"}', '[{"aspecto":"territorio","url":"https://www.finep.gov.br/x.pdf","trecho":"Somente empresas sediadas no Espirito Santo"}]', 'Territorio nacional com trecho estadual') $q$);
 
 -- ================= 10. [RF-04] A MATRIZ CONFIRMADA MANTÉM CONDIÇÕES, IDENTIFICAÇÃO E EVIDÊNCIAS =================
 select t.caso('MA1 aprovar proposta real: as condicoes aplicaveis da proposta ficam na matriz, item a item', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
@@ -500,7 +510,7 @@ select t.caso('CP3 proposta SUPERADA nao e aprovada, corrigida nem rejeitada: as
       foreach dz in array array['aprovar','corrigir','rejeitar'] loop
         begin
           perform oe_contrapartida_decidir(x, dz, case when dz = 'corrigir' then '{"exigencia":"obrigatoria"}'::jsonb end, 'Tentativa de revisar proposta superada', true);
-        exception when object_not_in_prerequisite_state then k := k + 1; end;
+        exception when sqlstate 'PT409' then k := k + 1; end;
       end loop;
     end loop;
     perform t.exige(k = 21, 'recusas: ' || k);
@@ -564,7 +574,7 @@ select t.caso('CP11 rejeitar com motivo: descartada, texto preservado, decisao r
     perform t.exige((select status = 'descartado' and md5(valor) = h from oe_extracao where id = x), 'proposta');
     perform t.exige((select decisao = 'rejeitar' and resultado is null from oe_proposta_decisao where extracao_id = x), 'decisao');
   end $d$ $q$);
-select t.caso('CP12 a mesma contrapartida nao e decidida duas vezes', '55000', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
+select t.caso('CP12 a mesma contrapartida nao e decidida duas vezes', 'PT409', 'authenticated', '00000000-0000-0000-0000-00000000c001', $q$
   do $d$ declare x uuid; begin
     select id into x from t.contra where not superada order by id limit 1;
     perform oe_contrapartida_decidir(x, 'aprovar', null, null, true);
@@ -590,6 +600,25 @@ select t.caso('CP14 as 7 vigentes reais sao aprovadas uma a uma, independentes d
   end $d$ $q$);
 select t.caso('CP15 usuario comum nao le o registro de decisoes de contrapartida nem as propostas', 'ok', 'authenticated', '00000000-0000-0000-0000-00000000a001', $q$
   select t.exige((select count(*) from oe_proposta_decisao) = 0 and (select count(*) from oe_extracao) = 0) $q$);
+
+select t.caso('CP16 proposta superada nao e reaberta por troca do JSON nem por apagar e recriar, inclusive pelo coletor atual', 'ok', 'postgres', null, $q$
+  do $d$ declare x uuid; k int:=0; r text; begin
+    select id into x from t.contra where superada order by id limit 1;
+    foreach r in array array['authenticated','service_role'] loop
+      perform set_config('request.jwt.claims',case when r='authenticated' then '{"sub":"00000000-0000-0000-0000-00000000c001"}' else '{}' end,true);
+      begin
+        execute format('set local role %I',r);
+        update oe_extracao set valor = '{"formato":"estruturado_v1","superado":false}' where id=x;
+        reset role;
+      exception when insufficient_privilege then reset role; k:=k+1; end;
+      begin
+        execute format('set local role %I',r);
+        delete from oe_extracao where id=x;
+        reset role;
+      exception when insufficient_privilege then reset role; k:=k+1; end;
+    end loop;
+    perform t.exige(k=4,'contornos barrados: '||k);
+  end $d$ $q$);
 
 -- ================= 12. NADA DO QUE EXISTIA MUDOU DEPOIS DOS TESTES =================
 select t.caso('PR7 depois de todos os testes, as 22 + 14 + 57 linhas originais seguem identicas', 'ok', 'postgres', null, $q$

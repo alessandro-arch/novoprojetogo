@@ -53,7 +53,7 @@ revoke all on function oe_backup_pre_fase_a.impressao() from public, anon, authe
 
 do $$
 declare
-  v text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS');
+  v text := to_char(clock_timestamp(), 'YYYYMMDD_HH24MISS_US') || '_' || substring(replace(gen_random_uuid()::text,'-','') from 1 for 8);
   r record; n bigint; h text; f text;
 begin
   for r in select * from oe_backup_pre_fase_a.impressao() loop

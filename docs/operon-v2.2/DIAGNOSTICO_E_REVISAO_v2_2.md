@@ -1,8 +1,10 @@
 # Operon Editais · Contrato v2.2 · Diagnóstico e revisão conjunta do SQL
 
-> **Versão definitiva da fase A (24/12/2026):** ver `RELATORIO_FASE_A.md`. Acrescenta a decisão
-> atômica (`oe_eleg_decidir`, `oe_elegibilidade_decisao`), a conferência de preservação e os testes
-> da fase A sozinha sobre a cópia das propostas reais.
+> **Revisão final da fase A (pedido de 24/12/2026):** ver `RELATORIO_FASE_A.md` e
+> `ORDEM_IMPLANTACAO_FASE_A.md`. O registro único `oe_proposta_decisao` atende elegibilidade
+> e contrapartida; a revisão fecha atalhos de API, protege evidências confirmadas e território
+> desconhecido e exige backup conferido. As seções seguintes registram revisões anteriores;
+> prevalecem os arquivos SQL e o relatório finais. Nenhuma fase foi executada em produção.
 
 ## 0. Correção jurídica da v2.2 (24/12/2026)
 

@@ -24,11 +24,13 @@ lock table public.oe_edital, public.oe_documento, public.oe_rodada, public.oe_ex
 do $$
 declare
   v_conj text; t text; v_copia text; v_pk text; v_cols text; v_set text; v_on text;
-  n_ins bigint; n_upd bigint; n_ext bigint; v_dif text;
+  n_ins bigint; n_upd bigint; n_ext bigint; n_dif bigint; v_dif text; tr record;
 begin
   select max(conjunto) into v_conj from oe_backup_pre_fase_a.manifesto where conferido;
   if v_conj is null then raise exception 'Nao ha copia de seguranca conferida para restaurar.'; end if;
   raise notice 'restaurando o conjunto %', v_conj;
+
+  create temp table _fa_triggers_restore on commit drop as select tgrelid, tgname, tgenabled from pg_trigger where not tgisinternal;
 
   -- mães antes das filhas
   foreach t in array array['oe_edital','oe_documento','oe_rodada','oe_extracao','oe_evento','oe_seguidor_edital'] loop
@@ -52,7 +54,16 @@ begin
                    t, v_cols, v_cols, v_copia, t, v_on);
     get diagnostics n_ins = row_count;
     execute format('select count(*) from public.%I d where not exists (select 1 from oe_backup_pre_fase_a.%I s where %s)', t, v_copia, v_on) into n_ext;
-    execute format('alter table public.%I enable trigger user', t);
+    -- Toda linha da copia tem de existir e bater coluna a coluna, mesmo quando ha linhas novas.
+    execute format('select count(*) from oe_backup_pre_fase_a.%I s left join public.%I d on %s where d.tableoid is null or (%s)',
+                   v_copia,t,v_on,v_pk) into n_dif;
+    if n_dif <> 0 then
+      raise exception 'Restauracao de % incompleta: % linha(s) da copia diferem. Transacao inteira desfeita.',t,n_dif;
+    end if;
+    for tr in select * from _fa_triggers_restore where tgrelid = format('public.%I',t)::regclass loop
+      execute format('alter table public.%I %s trigger %I',t,
+        case tr.tgenabled when 'D' then 'disable' when 'R' then 'enable replica' when 'A' then 'enable always' else 'enable' end, tr.tgname);
+    end loop;
     raise notice '%: % linha(s) devolvida(s) ao conteudo da copia, % reinserida(s), % criada(s) depois da copia e mantida(s)', t, n_upd, n_ins, n_ext;
   end loop;
 

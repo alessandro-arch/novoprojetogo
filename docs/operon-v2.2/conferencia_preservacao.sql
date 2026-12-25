@@ -3,8 +3,8 @@
 --
 -- Rodar no SQL Editor duas vezes: ANTES de executar a fase A e DEPOIS dela.
 -- Guarde o resultado da primeira execução. As linhas "contagem" e "impressao" devem ser
--- idênticas nas duas execuções, salvo o que o Hermes tiver coletado no intervalo (por isso o
--- ideal é rodar imediatamente antes e imediatamente depois).
+-- idênticas nas duas execuções. Suspender as escritas de coleta e curadoria durante toda a
+-- conferência, cópia e migração; nenhuma diferença é aceita nesta janela.
 --
 -- Referência lida pela Lovable em 24/12/2026 22:59 UTC (só leitura):
 --   elegibilidade_participante · pendente   22   f6610334d1dfb6fcf72e612e04f3de06
@@ -41,13 +41,14 @@ union all select '2 contagem', 'oe_evento', count(*)::text, md5(string_agg(md5(t
 union all select '2 contagem', 'oe_seguidor_edital', count(*)::text, '' from public.oe_seguidor_edital
 -- o que a fase A cria: antes deve vir tudo "ausente"; depois, "presente" e vazio
 union all select '3 fase A', 'tabelas oe_elegibilidade*', count(*)::text, coalesce(string_agg(table_name, ', ' order by table_name), 'ausentes')
-  from information_schema.tables where table_schema='public' and table_name like 'oe_elegibilidade%'
-union all select '3 fase A', 'funcao oe_eleg_decidir', (to_regprocedure('public.oe_eleg_decidir(uuid,text,jsonb,jsonb,text)') is not null)::text, ''
+  from information_schema.tables where table_schema='public' and (table_name like 'oe_elegibilidade%' or table_name='oe_proposta_decisao')
+union all select '3 fase A', 'funcao oe_eleg_decidir', (to_regprocedure('public.oe_eleg_decidir(uuid,text,jsonb,jsonb,text,int)') is not null)::text, ''
+union all select '3 fase A', 'funcao oe_contrapartida_decidir', (to_regprocedure('public.oe_contrapartida_decidir(uuid,text,jsonb,text,boolean)') is not null)::text, ''
 union all select '3 fase A', 'restricao_ies aceita pendente_conflito', (pg_get_constraintdef(oid) like '%pendente_conflito%')::text, ''
   from pg_constraint where conrelid='public.oe_edital'::regclass and conname='oe_edital_restricao_ies_check'
 -- o que a fase A NÃO pode ter ativado
 union all select '4 nao ativado', 'fase B: bloqueio de publicacao', (to_regprocedure('public.oe_edital_bloqueia_publicacao()') is not null)::text, 'esperado: false'
 union all select '4 nao ativado', 'fase C: papel operon_coletor', exists (select 1 from pg_roles where rolname='operon_coletor')::text, 'esperado: false'
-union all select '4 nao ativado', 'triggers novos em oe_extracao/oe_edital/oe_documento/oe_evento', count(*)::text, 'deve ser igual antes e depois'
-  from pg_trigger where not tgisinternal and tgrelid in ('public.oe_extracao'::regclass,'public.oe_edital'::regclass,'public.oe_documento'::regclass,'public.oe_evento'::regclass)
+union all select '4 nao ativado', 'triggers de decisao em oe_extracao', count(*)::text, 'esperado: 4 depois, 0 antes'
+  from pg_trigger where not tgisinternal and tgrelid = 'public.oe_extracao'::regclass
 order by 1, 2;

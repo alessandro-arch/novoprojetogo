@@ -1,224 +1,193 @@
-# Operon Editais · Contrato v2.2 · Relatório da fase A (versão definitiva, para aprovação)
+# Operon v2.2 — relatório de testes da revisão final da fase A
 
-Data: 24/12/2026. Nada foi executado em produção, nada foi publicado e nenhuma aprovação de
-teste foi gravada. O banco real foi consultado só para leitura.
+Pedido de Alessandro em 24/12/2026; testes em 25/12/2026 (UTC). **Para aprovação, não para execução automática.** Nenhum SQL foi executado em produção, o portal não foi publicado e nenhuma aprovação de teste da prévia foi persistida.
 
-## Resumo
+## Resultado executivo
 
-- A fase A é aditiva, roda em uma única transação e pode ser reaplicada e revertida.
-- Ela não muda nenhuma linha existente. Provado em banco isolado com a cópia exata das 22
-  propostas de elegibilidade e das 14 contrapartidas estruturadas reais (mesma impressão digital
-  da produção) antes da migração, depois dela, depois de reaplicar e depois de reverter.
-- Novidade desta versão: a decisão do curador passa a ser gravada por uma função do banco que
-  grava classificação, evidências, revisão da proposta e registro da decisão de uma vez só.
-- Resultado dos testes isolados: fase A sozinha, **61 de 61** testes e **17 de 17**
-  etapas; pacote completo (A, B e C), **111 de 111** testes e **16 de 16** etapas.
-- As suas aprovações de teste na prévia não foram gravadas. Conferido agora na produção: as 22
-  propostas de elegibilidade e as 14 contrapartidas estruturadas continuam pendentes, sem revisor.
+A revisão fecha os atalhos de decisão direta na API, preserva condições e identificação na matriz, trata território ausente como desconhecido e persiste a revisão de contrapartida no próprio `oe_extracao`, com registro humano auditável. Não ativa B/C.
 
-## Arquivos e ordem de execução
+**Limite importante:** a chave administrativa atual do Hermes não se torna uma credencial de menor privilégio. As proteções dos dois campos estruturados e da matriz valem também para `service_role`, mas a chave mantém poderes amplos sobre outros campos, tabelas e administração de contas. A fase C e a substituição/invalidação da chave continuam necessárias. O SQL atual da futura fase C ainda permite alterar metadados de documentos referenciados: esse limite foi reproduzido e está documentado abaixo.
 
-| Arquivo | O que é | Altera o banco? |
-|---|---|---|
-| `conferencia_preservacao.sql` | Contagens e impressões digitais, para rodar antes e depois | Não |
-| `backup_pre_fase_a.sql` | Cópia de seis tabelas para um schema fechado (opcional, recomendada) | Só cria a cópia |
-| `migracao_v2_2_fase_a.sql` | A fase A | Sim, aditiva |
-| `reverter_v2_2.sql` | Desfaz a fase A (e B e C, se um dia forem aplicadas) | Sim, com backup |
-| `migracao_v2_2_fase_b_...sql`, `..._fase_c_...sql` | Fases seguintes, **não executar agora** | |
-| `testes/` | Banco isolado: `rodar_fase_a.sh` e `rodar_testes.sh` | Não toca produção |
-
-Todos os arquivos SQL de produção são para o SQL Editor, executados por você. Não há esquema
-concorrente: os nomes do contrato não mudaram e tudo fica no schema `public`, nas tabelas `oe_*`.
-
-## 1. O que a fase A cria
-
-- `oe_elegibilidade` (edital, tipo, papel, natureza), `oe_elegibilidade_evidencia` (várias por
-  classificação) e `oe_elegibilidade_historico` (só inserção, preenchido pelo banco).
-- **Novo:** `oe_elegibilidade_decisao` (uma decisão por proposta, só inserção) e a função
-  `oe_eleg_decidir(proposta, decisão, classificação, evidências, motivo)`.
-- **Novo:** "análise pendente" não pode ser confirmada, por nenhum caminho.
-- Em `oe_rodada`: sete colunas novas, todas vazias nas 139 rodadas existentes.
-- Em `oe_edital`: o vocabulário de `restricao_ies` passa a aceitar `pendente_conflito`, mantendo
-  os cinco valores atuais.
-- Não cria trigger em `oe_extracao`, `oe_edital`, `oe_documento` nem `oe_evento`.
-
-## 2. Preservação dos dados
-
-Estado real lido em 24/12/2026, 22:59 UTC (somente leitura):
-
-| Conjunto | Linhas | Situação |
-|---|---|---|
-| Propostas de elegibilidade (`elegibilidade_participante`) | 22, em 7 editais | todas pendentes, sem revisor |
-| Contrapartidas estruturadas vigentes | 7 | pendentes |
-| Contrapartidas estruturadas superadas | 7 | pendentes, só histórico |
-| Contrapartidas legadas (`contrapartida`) | 57 | 49 pendentes, 4 aprovadas, 4 editadas |
-| `oe_extracao` inteira | 614 | |
-| Editais 158 (10 publicados), rodadas 139, documentos 610, eventos 242, seguidores 6 | | |
-
-Como foi demonstrado no banco isolado:
-
-- As 22 + 14 propostas reais foram carregadas com os mesmos ids, textos e datas. A impressão
-  digital calculada no banco isolado é igual à da produção (`f6610334...` e `f0806a7f...`), ou
-  seja, o teste trabalhou sobre uma cópia fiel (teste PR4).
-- A impressão digital de `oe_extracao`, `oe_edital`, `oe_rodada`, `oe_documento`, `oe_evento` e
-  seguidores é idêntica: antes da fase A, depois dela, depois de reaplicar, depois de todos os
-  testes, depois de reverter e depois de migrar de novo (PR5, PR7, RA2 e três etapas de ambiente).
-- Contagens 22, 7 + 7 e 57 (49/4/4) conferidas depois da migração (PR1, PR2, PR3).
-
-Limite: os 57 registros legados do banco isolado são sintéticos, com a mesma distribuição de
-situação. Os reais não foram copiados. Na produção, a prova é o `conferencia_preservacao.sql`,
-que já traz os valores de referência de hoje no cabeçalho.
-
-## 3. Permissões efetivas
-
-Em vigor logo depois da fase A (testadas):
-
-| Regra | Teste |
+| Verificação | Resultado final |
 |---|---|
-| Só curador autenticado decide proposta; usuário comum, visitante e a chave do coletor são recusados | PM1, PM2, PM3 |
-| Usuário comum não vê propostas do coletor, rascunhos, decisões nem histórico; vê só classificação confirmada de edital publicado | PM4, PM7 |
-| Usuário comum não altera proposta nem cria classificação | PM5, PM6 |
-| O coletor não confirma classificação, mesmo informando o usuário de um curador | PM8 |
-| O coletor não altera classificação confirmada, não apaga classificação nem evidência, não escreve em decisão nem em histórico | PM9 a PM13 |
-| Quem confirmou e quando é carimbado pelo banco, nunca informado por quem grava | AT1, AT2 |
+| Fase A: comportamento SQL, preservação e pós-reversão | **129/129** |
+| HTTP real com PostgREST isolado, JWTs sintéticos e papéis de acesso | **20/20** |
+| Concorrência com duas conexões reais ao banco | **2/2 cenários** |
+| Etapas de migração, reaplicação, backup conferido, restauração, reversão e recusas preventivas | **nenhuma falha** |
+| Regressão A+B+C em outro banco isolado, incluindo o papel futuro do coletor | **114/114**, nenhuma etapa de ambiente com falha |
 
-**Dependem da fase C e da troca da credencial atual do Hermes** (hoje ele usa a chave
-`service_role`, que ignora as regras de acesso por linha). Os testes LACUNA-C1 e LACUNA-C2
-registram que, só com a fase A, o coletor ainda consegue:
+B/C foram testadas somente em PostgreSQL descartável, sem ligação com o projeto real. Os casos `LACUNA-*` passam quando **demonstram um risco existente**; não significam que a proteção correspondente já foi implementada.
 
-- marcar uma proposta de `oe_extracao` como aprovada, editada ou descartada (isso não cria
-  classificação confirmada nem registro de decisão, que continuam exigindo curador);
-- alterar campos curados de `oe_edital` (objetivo, resumo, restrição, situação de publicação);
-- trocar um valor já confirmado e apagar linhas das tabelas antigas.
+## 1. Estrutura revisada, no mesmo contrato e no mesmo public
 
-Esses pontos só fecham com a fase C aplicada **e** o Hermes usando uma credencial própria do
-papel `operon_coletor`. Criar o papel sem trocar a credencial não muda nada.
+- `oe_elegibilidade`: mantém edital, tipo, papel, natureza, forma, estado, condição e território; acrescenta `condicoes_aplicaveis`, `identificacao` e `territorio_declarado`.
+- `oe_elegibilidade_evidencia`: múltiplas evidências, com `aspecto` (`elegibilidade`, `territorio`, `condicao`, `identificacao`).
+- `oe_elegibilidade_historico`: criação/alteração, antes/depois, executor, papel e aprovador.
+- **Único registro de decisão:** `oe_proposta_decisao`, para os dois campos estruturados. Guarda proposta original, resultado, evidências, decisão, motivo, autor e data. É trilha de auditoria, **não estrutura publicada de contrapartida**.
+- `oe_rodada`: as sete colunas aditivas já previstas, vazias nas rodadas existentes.
+- `oe_edital.restricao_ies`: vocabulário atual preservado, com `pendente_conflito` acrescentado.
 
-Depende da fase B: o bloqueio de publicação com pendência no banco. Hoje é só regra de tela.
+A versão anterior, ainda não aplicada, previa `oe_elegibilidade_decisao`; esta revisão a substitui por **um único registro genérico**, sem manter os dois em paralelo. A leitura real confirmou que a estrutura da fase A ainda não existe. Se a versão anterior estiver aplicada em outro ambiente, o SQL para e exige reversão antes desta versão; não converte decisões silenciosamente.
 
-## 4. Gravação atômica, validação, histórico e autoria
+### Mudança deliberada em relação à entrega anterior
 
-`oe_eleg_decidir` faz, em uma transação: lê e trava a proposta pendente, grava a classificação
-como confirmada, grava todas as evidências, valida, marca a proposta como aprovada, editada ou
-descartada e insere o registro da decisão com o retrato da proposta original. Se qualquer passo
-falha, nada fica gravado (AT3: a segunda evidência é inválida e nem a classificação, nem a
-primeira evidência, nem a revisão permanecem).
+A fase A agora cria **quatro triggers em oe_extracao**, restritos a `elegibilidade_participante` e `contrapartida_estruturada`. É necessário para impedir decisões diretas inclusive com a chave atual. Não cria novos triggers em `oe_edital`, `oe_documento` ou `oe_evento`, não ativa bloqueio de publicação e não cria o papel do coletor.
 
-Validações no banco, não só na tela: evidência obrigatória para estado afirmativo (AT4, AT22);
-papel não confirmado e análise pendente não entram na matriz (AT5, AT6, AT7, AT21); "outra"
-exige identificação (AT8, AT9); ICT privada com fins lucrativos recusada com a citação da lei
-(AT10); natureza não informada com estado conclusivo recusada (AT11); documento de outro edital
-recusado (AT16); uma proposta é decidida uma única vez (AT12); rejeição e correção exigem
-motivo (AT13, AT14); a chave já confirmada não recebe segunda classificação (AT17).
+Cada tabela pública nova recebe privilégios explícitos, RLS e políticas no bloco de criação. Privilégios padrão amplos são revogados, inclusive escrita no registro de decisões e DELETE/TRUNCATE nas tabelas novas. A reaplicação foi testada.
 
-Histórico e autoria: `oe_elegibilidade_historico` guarda cada criação e alteração com quem
-executou e quem aprovou (AT1, AT23); `oe_elegibilidade_decisao` guarda quem decidiu, quando, o
-motivo e a proposta como estava; ninguém altera, apaga ou fabrica esse registro (AT18 a AT20).
-A proposta original em `oe_extracao` nunca é reescrita (AT1, AT14).
+## 2. Decisão atômica e contornos de API
 
-## 5. Testes em banco isolado
+`oe_eleg_decidir(_extracao_id, _decisao, _classificacao, _evidencias, _motivo, _previas_conferidas)`:
 
-PostgreSQL 17.12 local e descartável, com espelho das definições reais das tabelas `oe_*`.
-Comandos: `nix shell nixpkgs#postgresql_17 -c ./testes/rodar_fase_a.sh` e `./testes/rodar_testes.sh`.
+1. Verifica `auth.uid()` e `oe_is_curador()` no banco.
+2. Trava a proposta pendente com FOR UPDATE.
+3. Aprova como veio, aplica correções expressas ou rejeita com motivo.
+4. Confirma a classificação e suas evidências na mesma transação.
+5. Valida coerência, ICT, condição, identificação de Outra, documento do mesmo edital, evidência mínima e território.
+6. Marca a proposta, carimba revisor/data e grava a decisão.
 
-| Prova | Resultado |
+A função é SECURITY DEFINER, com tabelas qualificadas e search_path fixo. Só `authenticated` pode chamar; dentro dela, o banco verifica se é curador real. Visitante e `service_role` não executam. A autoria vem da sessão, não de parâmetros de aprovador.
+
+Fora das funções, a API executa como authenticated/service_role e os triggers barram confirmação da matriz, revisão de proposta e evidência avulsa na matriz confirmada. Dentro da função, o papel corrente é o dono e a identidade humana é revalidada. Manutenção explícita pelo proprietário no SQL Editor é uma exceção administrativa, não acesso de curadoria nem do coletor.
+
+| Tentativa reproduzida | Resultado |
 |---|---|
-| Migração (fase A sozinha) | ok |
-| Reaplicação | ok, dados idênticos |
-| Reversão, e reversão repetida | ok, dados idênticos, backup guardado e inacessível (RA1 a RA5) |
-| Migrar de novo depois de reverter | ok |
-| Permissões | PM1 a PM13 |
-| Fase A sozinha | **61 de 61** testes, **17 de 17** etapas |
-| Pacote completo A + B + C (regressão) | **111 de 111** testes, **16 de 16** etapas |
+| Aprovar/editar/descartar proposta diretamente em oe_extracao | recusada |
+| Coletor revisar os dois campos mesmo fornecendo UUID de curador | recusada |
+| Criar proposta já aprovada ou carimbar revisor em pendente | recusada |
+| Renomear campo, aprovar e renomear de volta | recusada |
+| Confirmar matriz por inserção/atualização direta | recusada |
+| Alterar classificação confirmada diretamente | recusada |
+| Fabricar, alterar ou apagar decisão pela API | recusada |
+| Alterar, reabrir ou apagar proposta já decidida | recusada |
+| Revisão sem decisão correspondente no commit | recusada pela segunda barreira deferred |
+| Segunda evidência inválida dentro da função | nenhum estado parcial persiste |
+| Duas decisões na mesma proposta | uma persiste, outra espera e recebe conflito |
 
-A saída completa está em `resultado-testes-fase-a.txt`.
+BY*, AT* e PM* foram complementados por **HTTP real**, não serviço substituto: PATCH direto retornou 403; RPC autorizada persistiu decisão+autoria; evidência inválida retornou 400 sem estado parcial; superada retornou 409. O código SQL de conflito é PT409 para que a API não apresente conflito legítimo como erro genérico 500.
 
-Diferenças em relação à produção:
+## 3. Evidências confirmadas e limites da credencial
 
-1. O espelho é uma reconstrução das definições lidas do banco real, não uma cópia do banco.
-   Produção: PostgreSQL 17.6, 158 editais. Isolado: 17.12, 61 editais.
-2. Os 57 registros legados são sintéticos (item 2).
-3. Não há camada de API nem sessão real: os papéis `anon`, `authenticated` e `service_role`
-   foram simulados no banco. O acesso pelo portal com a sua conta não foi testado.
-4. Não houve coleta do Hermes em paralelo. Na produção, se uma coleta segurar `oe_edital` ou
-   `oe_rodada` por mais de 5 segundos, a fase A aborta sem aplicar nada e basta rodar de novo.
+### Proteções efetivas da fase A
 
-Riscos residuais:
+- A coleta não acrescenta evidência a classificação **confirmada**, com a chave atual nem com o papel futuro da fase C. Curador também não acrescenta diretamente sem decisão registrada.
+- Uma classificação **proposta** pode receber evidências da coleta. Confirmá-la exige informar quantas evidências prévias foram conferidas em `_previas_conferidas`; se outra entrou depois da leitura, a conferência diverge e a decisão para.
+- A decisão registra evidências prévias conferidas e novas, sem aceitação silenciosa.
+- Inserção concorrente de evidência espera a decisão terminar e é recusada se a classificação foi confirmada.
 
-1. A tela ainda não chama `oe_eleg_decidir`. Depois da fase A é preciso ligar a aba "Propostas
-   do Hermes" à função e validar na prévia. Até lá as decisões da tela continuam temporárias.
-2. Um curador pode gravar direto nas tabelas, sem a função. Continua validado (carimbo,
-   evidência obrigatória, histórico), mas sem o registro que liga a decisão à proposta.
-3. Contrapartida: a fase A não cria estrutura publicada para contrapartida. As 7 vigentes e as 7
-   superadas ficam como propostas. Persistir a revisão delas é uma decisão sua (ver pendências).
-4. Território vem do Hermes como texto livre ("Todo Brasil"). A convenção para filtro por UF
-   ainda não foi fechada com ele.
-5. Edital que tiver classificação ou decisão não pode mais ser excluído (proteção contra perda
-   de evidência). O Hermes precisa confirmar que não exclui editais.
-6. Só existe uma classificação por edital, tipo, papel e natureza. As 22 propostas reais têm 22
-   chaves distintas, mas dois participantes "outra" com o mesmo papel e natureza no mesmo edital
-   colidiriam.
+A regressão do papel futuro encontrou um contorno de RLS: FOR SHARE aplicava a política de atualização (só propostas), e confirmado podia parecer inexistente ao trigger. A correção relê o status pela política de leitura depois da trava e recusa alvo ausente/inacessível. C21 passou após a correção, sem ampliar permissões.
 
-## 6. Hermes durante a transição
+### Riscos que permanecem
 
-- Nenhum trigger novo nas tabelas em que o Hermes grava propostas, documentos e eventos (N4).
-- Com a chave atual, ele continua criando edital, rodada, documento, evento e proposta, e
-  atualizando proposta pendente e o estado da fonte (H1). Continua também depois de uma
-  reversão (RA7).
-- As tabelas novas são opcionais para ele: pode propor classificação com evidência, nunca
-  confirmar (H2, PM8).
-- A fase A **não** ativa o bloqueio de publicação: função e trigger da fase B não existem e a
-  curadoria publica como hoje (N1, N2).
-- A fase A **não** muda a credencial: o papel `operon_coletor` não é criado (N3).
-- Único efeito possível: a janela de alguns segundos em que a migração altera `oe_edital` e
-  `oe_rodada`. Recomendo rodar fora do horário de coleta.
+1. **Chave atual service_role:** ignora RLS e ainda escreve campos curados de oe_edital, revisa extrações de outros campos (inclusive legado), lê outras tabelas e reescreve propostas ainda pendentes. A fase A não muda esses acessos antigos. LACUNA-C1/C2/C3 reproduzem esses poderes.
+2. **Poder administrativo sobre contas:** o banco confia na identidade de uma sessão válida de curador; não consegue provar como ela foi obtida. A credencial administrativa atual permanece um risco além das políticas da matriz. Nenhuma sessão real foi obtida ou usada dessa maneira; LACUNA-S1 só demonstra que uma sessão válida de curador passa na verificação. **Não declarar o coletor plenamente isolado da curadoria enquanto conservar poderes administrativos de contas.** Referência: [documentação dos métodos administrativos do Supabase](https://supabase.com/docs/reference/javascript/auth-admin).
+3. **Documentos:** evidências e decisões confirmadas não mudam pelo coletor; porém, a chave atual altera os metadados de oe_documento referenciado. O SQL atual da futura fase C também permite essa atualização. LACUNA-C-DOC reproduz o limite nos dois ambientes. **C não resolve esse ponto sozinha**: exige versões documentais imutáveis no Hermes e, se desejado, proteção adicional em revisão futura. Esta entrega não altera antecipadamente C nem declara essa proteção já existente.
+4. **Proprietário do banco:** pode fazer manutenção e remover controles. A trilha é imutável nos privilégios concedidos à API/curadoria/coletor, não inviolável para o administrador. As impressões MD5 do backup comparam integridade; não são assinatura criptográfica nem defesa contra administrador malicioso.
 
-## 7. Implantação, aceitação, backup e reversão
+C + credencial restrita **e invalidação da chave antiga** fecham os acessos amplos previstos para aquela fase, mas não substituem a revisão documental acima. Criar só o papel sem trocar a chave não fecha os riscos.
 
-Sequência:
+## 4. Território ausente é desconhecido
 
-1. Escolher um horário sem coleta do Hermes.
-2. Rodar `conferencia_preservacao.sql` e guardar o resultado.
-3. Conferir no painel do banco que existe backup recente da plataforma (não consegui verificar
-   daqui qual é a retenção do seu plano) e rodar `backup_pre_fase_a.sql`.
-4. Rodar `migracao_v2_2_fase_a.sql`. É uma transação: qualquer erro desfaz tudo.
-5. Rodar `conferencia_preservacao.sql` de novo e comparar.
-6. Me avisar. Eu confiro por leitura, ligo a aba à função, testo e deixo na prévia para você
-   validar antes de publicar.
-7. Fase B só depois das telas novas publicadas. Fase C só depois da sua decisão e da nova
-   credencial do Hermes.
+- `territorio = NULL` significa **desconhecido**, nunca qualquer UF/nacional.
+- `territorio_declarado` conserva o texto da proposta sem autorizar filtro.
+- A coluna do filtro aceita nacional ou siglas de UF normalizadas. Texto não reconhecido na correção é recusado; texto de proposta sem comprovação fica só declarado.
+- Nacional exige evidência com aspecto territorio e trecho declarando abrangência nacional ou participação de qualquer UF. Trecho estadual rotulado como territorial não autoriza nacional.
+- A validação é repetida no banco; evidência territorial não substitui evidência de elegibilidade.
+- A restrição pertence ao participante **e papel**: coexecutora no ES não muda a proponente nem outra categoria do mesmo edital.
 
-Critérios de aceitação da fase A em produção:
+As 22 propostas reais trazem Todo Brasil, mas não evidência territorial separada no formato exigido. Ao aprovar sem acrescentar essa evidência, o texto é preservado e o filtro fica desconhecido. Não reescreve a proposta nem infere território pela fonte nacional ou por empresa brasileira.
 
-- A migração termina sem erro e a conferência final lista 4 tabelas `oe_elegibilidade*`, as 7
-  colunas de `oe_rodada`, RLS ligado nas 4 e "anon nao executa" para `oe_eleg_decidir`.
-- Blocos "1 impressao" e "2 contagem" idênticos antes e depois (salvo coleta no intervalo).
-- 22 propostas de elegibilidade pendentes, 7 + 7 contrapartidas estruturadas, 57 legadas.
-- Bloco "4 nao ativado": fase B `false`, fase C `false`.
-- As 4 tabelas novas vazias.
-- O portal e o Hermes seguem funcionando na coleta seguinte.
+**Limites:** o teste textual não interpreta juridicamente um documento inteiro; uma frase fora de contexto exige análise humana. Também não foi alterado o filtro demonstrativo da prévia: ao integrar a matriz, a tela deverá usar confirmado+nacional, sem fallback para abrangência do edital ou território ausente. A estrutura da fase A nasce vazia.
 
-Reversão: rodar `reverter_v2_2.sql`. Ele copia as tabelas novas para `oe_backup_v2_2` (schema
-fechado, um conjunto por execução), remove o que a fase A criou e devolve o vocabulário de
-`restricao_ies`, sem tocar em linha existente. Ele para sozinho, sem alterar nada, se já houver
-etapas gravadas em `oe_rodada`, porque o destino delas é decisão humana. Propostas já decididas
-pela curadoria continuam aprovadas, editadas ou descartadas (RA6). Para devolvê-las a pendente,
-por decisão sua, troque `<carimbo>` pelo nome da tabela de backup:
+## 5. Condições, Outra e evidências na matriz
 
-```sql
-update public.oe_extracao e
-   set status = 'pendente', revisado_por = null, revisado_em = null
-  from oe_backup_v2_2.oe_elegibilidade_decisao_<carimbo> d
- where d.extracao_id = e.id;
+- Aprovar conserva condição, lista completa de condições aplicáveis, identificação e evidência original.
+- Corrigir muda só chaves expressas, mantendo as demais; registra motivo.
+- Outra exige identificação explícita **na matriz**, não somente na decisão.
+- Identificação normalizada entra na chave única: participantes Outra diferentes coexistem no mesmo edital/papel/natureza, sem duplicar o mesmo.
+- Evidências de condição e identificação entram com seus aspectos. Trecho integral não é cortado a 200 caracteres; esse limite continua só no trecho_origem de oe_extracao.
+- ODT sem paginação estável mantém página nula; item/referência não são fabricados.
+
+MA* usa dados reais copiados. A cooperativa do Anexo 7 de FINEP-1336861 mantém condição de parceria, três condições aplicáveis e documento correto. A correção jurídica usada nesse teste é **sintética/local**, não decisão real em produção.
+
+## 6. Contrapartida no mecanismo existente
+
+`oe_contrapartida_decidir(_extracao_id, _decisao, _correcao, _motivo, _conferido)` usa oe_extracao:
+
+- Aprovar mantém valor integral e grava aprovado, revisor/data.
+- Corrigir mescla chaves expressas, grava JSON resultante e editado; o original fica em oe_proposta_decisao.proposta.
+- Rejeitar preserva texto e grava descartado+motivo.
+- Uma decisão por proposta, só curador autenticado. Aprovar/corrigir exige conferência declarada.
+- Números desconhecidos continuam nulos; zero, texto e negativo não substituem percentual/valor mínimo desconhecido. Não completa valores automaticamente.
+- Lacunas declaradas são mantidas. Remover lacuna geral exige evidência nova; remover lacuna de limites exige evidência específica com trecho e documento do edital.
+- Exige documento real do mesmo edital; não cria documentos, IDs, páginas ou fontes.
+- As sete superadas não são aprovadas/corrigidas/rejeitadas como vigentes. Nem podem ser reabertas por troca do JSON ou apagadas para recriar sem marca, inclusive pelo coletor.
+- Não altera elegibilidade, não escreve oe_edital.contrapartida, não cria estrutura publicada e não toca os 57 legados.
+
+CP* testa sete vigentes, sete superadas (três decisões por superada), nulos, evidência inválida, revisão independente, histórico e reabertura. O percentual 12,5% usado em um teste é **sintético**, não extração nem valor oficial.
+
+**Limite:** o banco verifica formato, vínculos e presença de evidência nova; não prova sozinho que ela resolve semanticamente cada faixa de faturamento. A conclusão exige conferência humana.
+
+## 7. Preservação
+
+Produção consultada apenas por leitura:
+
+| Grupo | Estado confirmado nesta revisão |
+|---|---|
+| elegibilidade_participante | 22 pendentes, sem revisor |
+| contrapartida_estruturada | 14 pendentes, sem revisor; cópia separa sete vigentes e sete superadas |
+| contrapartida legado | 57: 49 pendentes, quatro aprovadas, quatro editadas |
+| Estrutura fase A | ausente |
+| CREATE em public para anon/authenticated/service_role | ausente |
+
+As 22+14 propostas de teste mantêm IDs, textos e datas da cópia real validada. Impressões iguais às referências de produção: `f6610334d1dfb6fcf72e612e04f3de06` e `f0806a7fa99058c7e33c252169c70b17`.
+
+As seis tabelas copiadas mantêm impressão idêntica antes/depois de migrar, reaplicar, testar, reverter e migrar novamente. Testes com decisões persistentes usam propostas adicionais locais, não as 36 originais. Nenhuma aprovação temporária da prévia foi lida/reaplicada.
+
+**Limite:** os 57 legados do espelho são sintéticos, distribuição 49/4/4, não cópia integral dos textos reais. O proprietário fará a conferência de produção na janela pausada. A migração verifica backup e recusa alteração de linha existente.
+
+## 8. Testes de ambiente, backup e diferenças
+
+### Reprodução
+
+PostgreSQL 17.12 por socket local, sem conexão real; PostgREST 16.4 somente em 127.0.0.1, com JWTs sintéticos. Usuários fictícios, sem login do Alessandro. Outro PostgreSQL descartável testa B/C.
+
+Roteiros no projeto (não executar em produção):
+
+```text
+nix shell nixpkgs#postgresql_17 nixpkgs#postgrest -c bash docs/operon-v2.2/testes/rodar_fase_a.sh
+nix shell nixpkgs#postgresql_17 -c bash docs/operon-v2.2/testes/rodar_testes.sh
 ```
 
-Depois da reversão a fase A pode ser aplicada de novo. O backup não é restaurado sozinho.
+### Provas
 
-## Pendências que dependem de você ou do Hermes
+- Migração recusada sem backup, sem estrutura parcial.
+- Duas cópias imediatas sem colisão/sobrescrita; seis tabelas conferidas por conjunto.
+- Recusa quando há escrita após a cópia; recusa de trava concorrente em cinco segundos.
+- Aplicação/reaplicação idempotentes, dados iguais.
+- Decisão duplicada concorrente: uma persiste. Evidência tardia: espera e é recusada.
+- Dano local (linha alterada + outra apagada); restauração recupera originais e mantém linhas posteriores. Confere original coluna a coluna e preserva estado dos triggers.
+- Reversão e repetição; backups fechados, estados humanos preservados, originais iguais.
+- Reaplicação depois da reversão exige nova cópia quando conteúdo mudou; não restaura automaticamente a matriz.
+- Regressões de ICT, incompatibilidade jurídica, naturezas/papéis, evidência integral, rodadas, acesso, futura publicação e futuro coletor.
 
-1. Aprovar a execução da fase A.
-2. Decidir como persistir a revisão das contrapartidas estruturadas: usar a revisão que já
-   existe em `oe_extracao` (aprovado, editado, descartado) ou definir uma estrutura no contrato.
-3. Hermes: confirmar que não exclui editais, a convenção de território e o tratamento de dois
-   participantes "outra" no mesmo edital.
-4. Fase C: lista de tabelas e colunas que o coletor grava e a emissão da nova credencial.
+Defeitos encontrados e corrigidos: RLS ocultando confirmado na guarda de evidência; colisão de backups no mesmo segundo; reabertura de superada por troca do JSON. Todos têm testes incorporados.
+
+### Diferenças e riscos residuais
+
+- Produção 17.6 na referência anterior; isolado 17.12. PostgREST real não consultado.
+- Espelho reconstruído, não clone completo: não inclui todos os módulos/extensões, embedding vetorial, jobs e triggers fora do recorte. Arquivamento/Telegram reais não foram executados no espelho.
+- Não houve teste pelo portal com conta real nem com o processo externo real do Hermes. HTTP/papéis foram exercitados localmente.
+- Não há teste prolongado de carga, todos os níveis de isolamento ou falhas do servidor; concorrência cobre duas decisões e evidência tardia.
+- Backup completo, retenção e restauração **real** não foram verificados; são condição do proprietário antes de implantar. O teste local prova o roteiro, não o backup real.
+- Edital com classificação/decisão não pode ser excluído; Hermes deve respeitar isso.
+- Confirmado não é substituído por outra proposta com mesma chave. Revisar matriz já confirmada exige fluxo próprio posteriormente aprovado; não há atualização direta para contornar histórico.
+- A aba ainda não chama as funções persistentes; integração da tela/filtro territorial é posterior. A prévia segue temporária, não prova gravação real.
+
+## 9. Ordem e aprovação
+
+Detalhes em ORDEM_IMPLANTACAO_FASE_A.md: aprovação → pausa de escritas de coleta e curadoria → comprovar backup completo restaurável → conferir → copiar/conferir → fase A → conferir identidade dos dados → retomada controlada.
+
+A fase A preserva coleta de pendentes e campos atuais, mas deve rodar **com escritas suspensas**, não apenas entre coletas. Nenhuma diferença de dados é aceita nessa janela. B/C continuam separadas; notificações, publicação e credencial não são ativadas.
+
+**Pendências para autorização:** aprovação desta revisão; confirmação pelo proprietário do backup real restaurável e da pausa de todos os escritores; ciência dos riscos da chave atual e de versões documentais. Não executar decisões de teste em produção.
