@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,6 +96,18 @@ export default function ValorCuradoria({ edital, onDirtyChange, onEntradaChange,
           <Input id="valor-reais" inputMode="decimal" placeholder="1.500.000,00" value={v.valor} onChange={e => setV({ ...v, valor: e.target.value })} aria-invalid={!!erro} aria-describedby="valor-erro" />
         </div>
       </div>
+      <p className="text-sm text-muted-foreground">Classificação atual: {v.tipo === "__none__" ? "Não definida" : ROTULO_TIPO_VALOR[v.tipo]}.</p>
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer text-sm font-medium">Revisar classificação do valor</summary>
+        <p id="valor-classificacao-ajuda" className="my-3 text-xs text-muted-foreground">Escolha conforme o edital oficial. A classificação não é deduzida do valor e esta escolha não confirma nem salva o valor.</p>
+        <RadioGroup aria-label="Classificação do valor" aria-describedby="valor-classificacao-ajuda" value={v.tipo} disabled={bloqueado}
+          onValueChange={tipo => setV(atual => ({ ...atual, tipo: tipo as TipoValor }))}>
+          {Object.entries(ROTULO_TIPO_VALOR).map(([tipo, rotulo]) => <div key={tipo} className="flex min-h-11 items-center gap-3">
+            <RadioGroupItem id={`valor-classificacao-${tipo}`} value={tipo} />
+            <Label htmlFor={`valor-classificacao-${tipo}`} className="cursor-pointer">{rotulo}</Label>
+          </div>)}
+        </RadioGroup>
+      </details>
       <div className="space-y-1">
         <Label htmlFor="valor-obs">Observação</Label>
         <Textarea id="valor-obs" rows={3} value={v.observacao} onChange={e => setV({ ...v, observacao: e.target.value })} aria-describedby="valor-confirmacao-erro" placeholder="Item ou página do PDF, trecho literal e contexto do valor neste edital." />

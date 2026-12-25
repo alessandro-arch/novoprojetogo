@@ -110,7 +110,8 @@ export function validarValor(v: EntradaValor): string | null {
   const n = lerReais(v.valor);
   if (Number.isNaN(n)) return "Informe o valor em reais, por exemplo 1.500.000,00.";
   if (v.tipo === "total" || v.tipo === "estimado") return n === null || n <= 0 ? "Informe um valor maior que zero para Total ou Estimado." : null;
-  if (v.tipo === "nao_informado" || v.tipo === "__none__") return n !== null ? "Para Sem valor, deixe o campo de valor vazio." : null;
+  if (v.tipo === "__none__") return n !== null ? "Abra Revisar classificação do valor e escolha a classificação conforme o edital oficial." : null;
+  if (v.tipo === "nao_informado") return n !== null ? "Para Sem valor, deixe o campo de valor vazio ou revise a classificação conforme o edital oficial." : null;
   if (n !== null && n <= 0) return "O valor por agência deve ser maior que zero.";
   return null;
 }

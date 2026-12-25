@@ -1,4 +1,5 @@
 # Roadmap — Service Desk Acadêmico
+- [x] Operon valores: revisão opcional recolhida da classificação autorizada, sem inferência nem confirmação automática; 409 testes passaram e oito cenários em computador/celular conferidos com dados controlados e sessão interceptada, sem gravações reais ou publicação. Edição, salvamento e publicação individual reutilizam a mesma validação.
 - [x] Service Desk: botão Gerar PDF nas listas (fila do admin, Minha Caixa, Aguardando solicitante, Solicitações, Histórico, Revogações de VPN), com os filtros da tela; testes passaram.
 - [x] Retorno /admin nos cabeçalhos Operon, Fomento e Service Desk; 37 testes passaram, sem mudar autenticação ou permissões.
 - [ ] Conferir retorno dos portais com sessão real. Bloqueio: Supabase externo sem sessão autenticada disponível para teste automatizado.
