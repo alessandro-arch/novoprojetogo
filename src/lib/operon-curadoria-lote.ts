@@ -7,8 +7,8 @@ import { transicaoCuradoria } from "./operon-curadoria-state";
 import { entradaDoEdital, numeroValor, situacaoValor, textoValor, validarValor } from "./operon-valores";
 import { ROTULO_RESTRICAO } from "./operon-v21";
 
-export type GrupoFila = "abertos" | "julgamento" | "encerrados" | "pendencias";
-export const ROTULO_GRUPO: Record<GrupoFila, string> = { abertos: "Abertos prontos", julgamento: "Em julgamento", encerrados: "Encerrados", pendencias: "Pendências críticas" };
+export type GrupoFila = "abertos" | "julgamento" | "encerrados" | "pendencias" | "complementares";
+export const ROTULO_GRUPO: Record<GrupoFila, string> = { abertos: "Abertos prontos", julgamento: "Acompanhamento de resultados", encerrados: "Encerrados", pendencias: "Pendências críticas", complementares: "Fontes complementares" };
 export type TemaCritico = "elegibilidade" | "prazo" | "abrangencia" | "valor" | "duplicidade";
 export const ROTULO_TEMA: Record<TemaCritico, string> = { elegibilidade: "Elegibilidade", prazo: "Prazo", abrangencia: "Abrangência", valor: "Valor", duplicidade: "Duplicidade" };
 export interface Critica { tema: TemaCritico; texto: string }
@@ -19,8 +19,13 @@ export interface AnaliseLote {
   edital: EditalRow; situacao: string | null; grupo: GrupoFila; criticas: Critica[]; sintese: LinhaSintese[]; notas: string[];
   /** Só sugestões válidas para campos vazios: campo já curado nunca aparece aqui. */ campos: Partial<Record<CampoRevisao, string>>;
   /** Texto cortado do coletor, em rascunho nunca verificado, com proposta completa e válida: troca padrão, com exceção por campo. */ substituicoes: Partial<Record<CampoRevisao, string>>;
+  /** Oportunidade única FAPES × CONFAP: a ficha principal é a publicada; a complementar fica vinculada, sem publicação separada nem descarte. */
+  vinculos: Vinculo[];
   /** Não bloqueiam, mas exigem o aceite explícito do curador para cada ficha do lote. */ ressalvas: string[]; marcar: { id: string; campo: CampoRevisao; status: "aprovado" | "editado" }[];
 }
+export interface Vinculo { chave: string; papel: "principal" | "complementar"; outro: EditalRow }
+/** Papel de cada fonte na oportunidade única: a FAPES traz a diretriz do ES e a CONFAP a chamada transnacional. */
+export const PAPEL_FONTE: Record<string, string> = { fapes: "Diretriz do ES", confap: "Chamada transnacional" };
 export const NA_FILA = ["rascunho", "em_revisao"];
 const ABRANGENCIA: Record<string, string> = { estadual: "Estadual", nacional: "Nacional", internacional: "Internacional" };
 const TEXTUAIS_MARCADOS: CampoRevisao[] = ["objetivo", "recursos", "quem_pode", "requisitos_ies", "contrapartida"];
@@ -28,10 +33,9 @@ const ENCERRADAS = ["encerrado", "resultado", "revogado"];
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
 const dia = (v: string | null) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(v ?? ""); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; };
 const umDia = (a: string | null, b: string | null) => { const x = dia(a), y = dia(b); return x !== null && y !== null && Math.abs(x - y) === 86400000; };
-const nome = (e: EditalRow) => `${e.oe_fonte?.nome ?? "Fonte"} ${e.numero && e.numero.toLowerCase() !== "s/n" ? `${e.numero} · ` : ""}${e.titulo}`;
 
 /** Análise de um edital da fila, sem considerar duplicidades (que dependem dos demais). */
-export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = Date.now()): Omit<AnaliseLote, "grupo"> {
+export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = Date.now()): Omit<AnaliseLote, "grupo" | "vinculos"> {
   const rodadas = (edital.oe_rodada ?? []).map(r => ({ ...r, edital_id: edital.id })) as unknown as RodadaFicha[];
   const r = revisaoDaCuradoria(edital as unknown as EditalFicha, rodadas, linhas.filter(l => CAMPOS_LIDOS.includes(l.campo)));
   const situacao = situacaoEdital(edital, agora), aberto = situacao === "aberto";
@@ -158,7 +162,7 @@ export function semelhancaTitulos(a: string, b: string): number {
   return comuns / (A.size + B.size - comuns);
 }
 export interface ParDuplicado { chave: string; fapes: EditalRow; confap: EditalRow }
-/** id do registro mantido, ou "distintos" quando o curador decide que não são a mesma oportunidade. Vale só na sessão. */
+/** Ajustes do curador ao padrão: id do registro que será a ficha principal, ou "distintos" quando não são a mesma oportunidade. Vale só na sessão. */
 export type DecisoesPares = Record<string, string>;
 export function paresDuplicados(editais: EditalRow[]): ParDuplicado[] {
   const vivos = editais.filter(e => e.status_curadoria !== "descartado");
@@ -166,26 +170,50 @@ export function paresDuplicados(editais: EditalRow[]): ParDuplicado[] {
   return fapes.flatMap(f => confap.filter(c => semelhancaTitulos(f.titulo, c.titulo) >= 0.5).map(c => ({ chave: `${f.id}|${c.id}`, fapes: f, confap: c })))
     .filter(p => NA_FILA.includes(p.fapes.status_curadoria) || NA_FILA.includes(p.confap.status_curadoria));
 }
+/** Ficha principal da oportunidade única: a já publicada, senão a escolhida pelo curador, senão a da FAPES (diretriz do ES). null = oportunidades distintas. */
+export function principalDoPar(p: ParDuplicado, decisoes: DecisoesPares = {}): EditalRow | null {
+  const d = decisoes[p.chave];
+  if (d === "distintos") return null;
+  if (p.fapes.status_curadoria === "publicado") return p.fapes;
+  if (p.confap.status_curadoria === "publicado") return p.confap;
+  return d === p.confap.id ? p.confap : p.fapes;
+}
+const fonteDe = (e: EditalRow) => `${PAPEL_FONTE[e.oe_fonte?.slug ?? ""] ?? "Outra fonte"} (${e.oe_fonte?.nome ?? "fonte"}${e.numero && e.numero.toLowerCase() !== "s/n" ? ` nº ${e.numero}` : ""})`;
+/** Divergência de situação ou prazo entre as duas fontes da mesma oportunidade: não bloqueia, mas exige aceite. Nenhuma data é copiada entre fichas. */
+export function divergenciaDeFontes(e: EditalRow, outro: EditalRow, agora = Date.now()): string | null {
+  const sA = situacaoEdital(e, agora), sB = situacaoEdital(outro, agora);
+  const pA = rodadaVigente(e.oe_rodada)?.prazo_fim ?? null, pB = rodadaVigente(outro.oe_rodada)?.prazo_fim ?? null;
+  const prazoDifere = !!pA && !!pB && fmtData(pA) !== fmtData(pB);
+  const fonteDifere = !!outro.situacao && outro.situacao !== sB;
+  if (sA === sB && !prazoDifere && !fonteDifere) return null;
+  const rot = (x: string | null) => x ? x.replace("_", " ") : "situação a definir";
+  return `As fontes divergem: esta ficha consta como "${rot(sA)}"${pA ? `, com prazo até ${fmtData(pA)}` : ", sem prazo registrado"}; a ${fonteDe(outro)} ${fonteDifere ? `registra "${rot(outro.situacao)}" na fonte` : `consta como "${rot(sB)}"`}${pB ? `, com rodada até ${fmtData(pB)}` : ", sem prazo registrado"}. Nenhuma data é copiada entre as fichas.`;
+}
 
-export interface FilaLote { analises: AnaliseLote[]; pares: ParDuplicado[]; grupos: Record<GrupoFila, AnaliseLote[]>; paresSemDecisao: number }
+export interface FilaLote { analises: AnaliseLote[]; pares: ParDuplicado[]; grupos: Record<GrupoFila, AnaliseLote[]>; /** Pares mantidos no padrão, sem ajuste do curador nesta sessão. */ paresSemDecisao: number }
 export function filaDoLote(editais: EditalRow[], linhasPorEdital: Record<string, LinhaFicha[]>, decisoes: DecisoesPares = {}, agora = Date.now()): FilaLote {
   const pares = paresDuplicados(editais);
   const analises = editais.filter(e => NA_FILA.includes(e.status_curadoria)).map((e): AnaliseLote => {
     const a = analisarEdital(e, linhasPorEdital[e.id] ?? [], agora);
-    const criticas = [...a.criticas];
+    const criticas = [...a.criticas], notas = [...a.notas], ressalvas = [...a.ressalvas], vinculos: Vinculo[] = [];
     for (const p of pares.filter(p => p.fapes.id === e.id || p.confap.id === e.id)) {
-      const outro = p.fapes.id === e.id ? p.confap : p.fapes, d = decisoes[p.chave];
-      if (d === "distintos") continue;
-      if (outro.status_curadoria === "publicado") criticas.push({ tema: "duplicidade", texto: `Oportunidade equivalente já publicada: ${nome(outro)}. Não publicar de novo.` });
-      else if (!d) criticas.push({ tema: "duplicidade", texto: `Possível duplicidade com ${nome(outro)}: aguarda sua decisão.` });
-      else if (d === outro.id) criticas.push({ tema: "duplicidade", texto: `Decisão desta sessão: manter ${nome(outro)}. Este registro não será publicado.` });
+      const outro = p.fapes.id === e.id ? p.confap : p.fapes, principal = principalDoPar(p, decisoes);
+      if (!principal) continue;
+      if (principal.id !== e.id) { vinculos.push({ chave: p.chave, papel: "complementar", outro }); continue; }
+      vinculos.push({ chave: p.chave, papel: "principal", outro });
+      notas.push(`Oportunidade única: esta é a ficha publicada. A ${fonteDe(outro)} permanece vinculada como fonte complementar, sem publicação separada e sem descarte.`);
+      const div = divergenciaDeFontes(e, outro, agora);
+      if (div) ressalvas.push(div);
+      else if (!rodadaVigente(e.oe_rodada)?.prazo_fim && rodadaVigente(outro.oe_rodada)?.prazo_fim)
+        notas.push(`A ${fonteDe(outro)} registra rodada até ${fmtData(rodadaVigente(outro.oe_rodada)!.prazo_fim!)}. A data não é copiada para esta ficha.`);
     }
-    const grupo: GrupoFila = criticas.length ? "pendencias" : a.situacao === "aberto" ? "abertos" : a.situacao === "em_julgamento" ? "julgamento"
+    // Fonte complementar não é publicada de novo nem arquivada: sai dos lotes e fica junto da ficha principal.
+    const grupo: GrupoFila = vinculos.some(v => v.papel === "complementar") ? "complementares" : criticas.length ? "pendencias" : a.situacao === "aberto" ? "abertos" : a.situacao === "em_julgamento" ? "julgamento"
       : a.situacao && ENCERRADAS.includes(a.situacao) ? "encerrados" : "pendencias";
     if (!criticas.length && grupo === "pendencias") criticas.push({ tema: "prazo", texto: "Situação do edital não definida." });
-    return { ...a, criticas, grupo };
+    return { ...a, criticas, notas, ressalvas, vinculos, grupo };
   });
-  const grupos = { abertos: [], julgamento: [], encerrados: [], pendencias: [] } as Record<GrupoFila, AnaliseLote[]>;
+  const grupos = { abertos: [], julgamento: [], encerrados: [], pendencias: [], complementares: [] } as Record<GrupoFila, AnaliseLote[]>;
   for (const a of analises) grupos[a.grupo].push(a);
   return { analises, pares, grupos, paresSemDecisao: pares.filter(p => !decisoes[p.chave]).length };
 }
@@ -195,7 +223,7 @@ export const podeArquivarEmLote = (a: AnaliseLote) => (a.grupo === "encerrados" 
 
 /** Só campos vazios com sugestão válida e a transição de publicação. Nunca valor, datas de rodada ou decisões estruturadas. */
 export function payloadPublicacao(a: AnaliseLote, agora: string, userId?: string, manterCortados: CampoRevisao[] = []) {
-  if (!podePublicarEmLote(a)) throw new Error("Este edital tem pendência crítica e não pode ser publicado em lote.");
+  if (!podePublicarEmLote(a)) throw new Error(a.grupo === "complementares" ? "Fonte complementar de uma oportunidade única: não é publicada separadamente." : "Este edital tem pendência crítica e não pode ser publicado em lote.");
   const trocas = Object.fromEntries(Object.entries(a.substituicoes).filter(([c]) => !manterCortados.includes(c as CampoRevisao)));
   const campos = { ...a.campos, ...trocas } as Partial<Record<CampoRevisao, string>>;
   return { ...campos, ...(campos.resumo_tldr ? { resumo_tldr_atualizado_em: agora } : {}), ...transicaoCuradoria("publicar", agora, userId) };

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, Loader2, Send } from "lucide-react";
+import { AlertTriangle, Archive, ExternalLink, Link2, Loader2, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +19,7 @@ import { oe, fmtData, rodadaVigente, SITUACOES, StatusCuradoriaBadge, semNumero,
 import { CAMPOS_LIDOS, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
 import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
 import {
-  filaDoLote, marcacoesDoLote, NA_FILA, payloadArquivamento, payloadPublicacao, podeArquivarEmLote, podePublicarEmLote, ressalvasDoLote,
+  filaDoLote, marcacoesDoLote, NA_FILA, PAPEL_FONTE, payloadArquivamento, payloadPublicacao, podeArquivarEmLote, podePublicarEmLote, principalDoPar, ressalvasDoLote,
   ROTULO_GRUPO, ROTULO_ORIGEM, ROTULO_TEMA, type AnaliseLote, type DecisoesPares, type GrupoFila,
 } from "@/lib/operon-curadoria-lote";
 
@@ -141,6 +141,7 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
             <Identidade e={e} />
             <Badge variant="secondary">{SITUACOES[a.situacao ?? ""] ?? "Situação a definir"}</Badge>
             {e.situacao && e.situacao !== a.situacao && <Badge variant="outline">Fonte: {SITUACOES[e.situacao] ?? e.situacao}</Badge>}
+            {a.vinculos.some(x => x.papel === "principal") && <Badge variant="outline"><Link2 className="mr-1 h-3 w-3" aria-hidden="true" />Oportunidade única FAPES × CONFAP</Badge>}
             {ressalvasDoLote(a).length > 0 && a.grupo !== "pendencias" && <Badge variant="outline" className="border-warning/40 bg-warning-light text-foreground">Com ressalva</Badge>}
           </div>
           <p className="break-words text-sm font-medium text-foreground">{e.titulo}</p>
@@ -160,14 +161,24 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
     );
   };
 
-  const lado = (e: EditalRow) => {
-    const v = rodadaVigente(e.oe_rodada);
+  const lado = (e: EditalRow, principal: boolean | null) => {
+    const v = rodadaVigente(e.oe_rodada), a = fila.analises.find(x => x.edital.id === e.id);
+    const doCampo = (c: "quem_pode" | "requisitos_ies") => a?.substituicoes[c] || (e[c] ?? "").trim() || a?.campos[c] || "";
+    const requisitos: [string, string][] = ([["Público elegível", doCampo("quem_pode")], ["Requisitos da instituição", doCampo("requisitos_ies")]] as [string, string][]).filter(x => x[1]);
     return (
       <div className="min-w-0 space-y-1.5 rounded-lg border border-border p-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{PAPEL_FONTE[e.oe_fonte?.slug ?? ""] ?? "Fonte"}</p>
         <div className="flex flex-wrap items-center gap-1.5"><Identidade e={e} /><StatusCuradoriaBadge status={e.status_curadoria} /><Badge variant="secondary">{SITUACOES[e.situacao ?? ""] ?? "Situação a definir"}</Badge></div>
         <p className="break-words text-sm font-medium text-foreground">{e.titulo}</p>
-        <p className="text-xs text-muted-foreground">Prazo: {v?.prazo_fim ? fmtData(v.prazo_fim) : "sem rodada registrada"} · {docsQ.isLoading ? "…" : docsQ.data?.[e.id] ?? 0} documentos</p>
-        {NA_FILA.includes(e.status_curadoria) && <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onAbrir(e.id)}>Abrir ficha individual</Button>}
+        <p className="text-xs text-muted-foreground">Prazo: {v?.prazo_fim ? fmtData(v.prazo_fim) : "sem rodada registrada"} · {docsQ.isLoading ? "…" : docsQ.data?.[e.id] ?? 0} documentos preservados</p>
+        {principal !== null && <Badge variant={principal ? "default" : "outline"}>{principal ? (e.status_curadoria === "publicado" ? "Ficha já publicada no portal" : "Ficha principal da oportunidade") : "Fonte complementar: sem publicação separada, sem descarte"}</Badge>}
+        {requisitos.length > 0
+          ? <details className="text-sm text-foreground"><summary className="min-h-11 cursor-pointer py-2 text-primary underline">Requisitos específicos desta fonte</summary><div className="space-y-2">{requisitos.map(([r, t]) => <div key={r}><p className="text-xs font-medium text-muted-foreground">{r}</p><Texto>{t}</Texto></div>)}</div></details>
+          : <p className="text-xs text-muted-foreground">Sem requisitos específicos registrados nesta fonte.</p>}
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {NA_FILA.includes(e.status_curadoria) && <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onAbrir(e.id)}>Abrir ficha individual</Button>}
+          {e.url_oficial && <a href={e.url_oficial} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">Página oficial<ExternalLink className="h-3 w-3" aria-hidden="true" /></a>}
+        </div>
       </div>
     );
   };
@@ -178,6 +189,9 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
         <CardTitle className="text-lg font-heading">Curadoria em bloco</CardTitle>
         <CardDescription>
           {naFila.length} {naFila.length === 1 ? "edital na fila, classificado" : "editais na fila, classificados"} pela situação vigente. Nada é publicado ou arquivado sem a sua confirmação.
+          {!extQ.isLoading && !extQ.isError && <span data-testid="lote-resumo" className="mt-1 block">
+            Novas oportunidades: {fila.grupos.abertos.length} prontas e {fila.grupos.pendencias.length} com pendência. Acompanhamento de resultados: {fila.grupos.julgamento.length}, fora da fila de novas oportunidades. Fontes complementares de oportunidades únicas: {fila.grupos.complementares.length}, sem publicação separada.
+          </span>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -195,38 +209,39 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
             <Tabs value={aba} onValueChange={(v) => setAba(v as Aba)}>
               <TabsList aria-label="Grupos da curadoria em bloco" className="h-auto flex flex-wrap justify-start gap-1">
                 {GRUPOS.map(g => <TabsTrigger key={g} value={g} className="min-h-11">{ROTULO_GRUPO[g]} <span className="ml-2 tabular-nums">{fila.grupos[g].length}</span></TabsTrigger>)}
-                <TabsTrigger value="duplicidades" className="min-h-11">Duplicidades <span className="ml-2 tabular-nums">{fila.pares.length}</span></TabsTrigger>
+                <TabsTrigger value="duplicidades" className="min-h-11">Oportunidades únicas <span className="ml-2 tabular-nums">{fila.pares.length}</span></TabsTrigger>
               </TabsList>
             </Tabs>
             {simulando && <p className="text-sm text-muted-foreground">Em "Ver como", a fila é somente leitura.</p>}
             {bloqueado && !simulando && <p className="text-sm text-muted-foreground">Salve ou descarte as alterações da ficha aberta antes de usar o lote.</p>}
 
             {aba === "duplicidades" ? (
-              fila.pares.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma possível duplicidade entre FAPES e CONFAP na fila.</p> : (
+              fila.pares.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma oportunidade com registro nas duas fontes (FAPES e CONFAP) na fila.</p> : (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">Pares identificados pela semelhança dos títulos. A decisão é sua, vale para esta sessão de trabalho e não é gravada. Os documentos das duas fontes continuam vinculados aos seus registros; nada é excluído.</p>
+                  <p className="text-sm text-muted-foreground">Cada par abaixo é tratado como uma única oportunidade: uma ficha é publicada e a outra fonte fica vinculada como complementar, sem publicação separada. Nenhuma fonte é descartada e os documentos e requisitos de cada uma continuam nos seus registros. Os ajustes valem para esta sessão de trabalho e não são gravados.</p>
                   {fila.pares.map(p => {
-                    const d = decisoes[p.chave] ?? "";
+                    const d = decisoes[p.chave] ?? "", principal = principalDoPar(p, decisoes), jaPublicado = p.fapes.status_curadoria === "publicado" || p.confap.status_curadoria === "publicado";
                     const opcoes: [string, string, boolean][] = [
-                      [p.fapes.id, "Manter o registro da FAPES", p.confap.status_curadoria === "publicado"],
-                      [p.confap.id, "Manter o registro da CONFAP", p.fapes.status_curadoria === "publicado"],
+                      [p.fapes.id, "Ficha principal: FAPES (diretriz do ES)", p.confap.status_curadoria === "publicado"],
+                      [p.confap.id, "Ficha principal: CONFAP (chamada transnacional)", p.fapes.status_curadoria === "publicado"],
                       ["distintos", "São oportunidades distintas", false],
                     ];
                     return (
                       <div key={p.chave} data-testid={`par-${p.chave}`} className="space-y-3 rounded-xl border border-border p-3">
-                        <div className="grid gap-3 md:grid-cols-2">{lado(p.fapes)}{lado(p.confap)}</div>
-                        <RadioGroup value={d} onValueChange={(v) => setDecisoes(x => ({ ...x, [p.chave]: v }))} aria-label="Decisão sobre a duplicidade" className="gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={principal ? "default" : "outline"}>{principal ? "Oportunidade única" : "Oportunidades distintas"}</Badge>
+                          <Badge variant="outline">{d ? "Ajustado nesta sessão" : jaPublicado ? "Uma das fichas já está publicada" : "Padrão: ficha principal da FAPES"}</Badge>
+                          {d && <Button variant="ghost" size="sm" onClick={() => setDecisoes(x => { const n = { ...x }; delete n[p.chave]; return n; })}>Voltar ao padrão</Button>}
+                        </div>
+                        <div className="grid gap-3 md:grid-cols-2">{lado(p.fapes, principal ? principal.id === p.fapes.id : null)}{lado(p.confap, principal ? principal.id === p.confap.id : null)}</div>
+                        <RadioGroup value={principal ? principal.id : "distintos"} onValueChange={(v) => setDecisoes(x => ({ ...x, [p.chave]: v }))} aria-label="Ficha principal da oportunidade" className="gap-2">
                           {opcoes.map(([valor, rotulo, off]) => (
                             <div key={valor} className="flex min-h-11 items-center gap-2">
                               <RadioGroupItem value={valor} id={`${p.chave}-${valor}`} disabled={off} />
-                              <Label htmlFor={`${p.chave}-${valor}`} className={off ? "text-muted-foreground" : ""}>{rotulo}{off ? " (o outro registro já está publicado)" : ""}</Label>
+                              <Label htmlFor={`${p.chave}-${valor}`} className={off ? "text-muted-foreground" : ""}>{rotulo}{off ? " (a outra ficha já está publicada)" : ""}</Label>
                             </div>
                           ))}
                         </RadioGroup>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={d ? "outline" : "destructive"}>{d ? "Decidido nesta sessão" : "Aguarda decisão"}</Badge>
-                          {d && <Button variant="ghost" size="sm" onClick={() => setDecisoes(x => { const n = { ...x }; delete n[p.chave]; return n; })}>Limpar decisão</Button>}
-                        </div>
                       </div>
                     );
                   })}
@@ -237,7 +252,7 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
             ) : (
               <div className="space-y-3">
                 {aba === "pendencias" && <p className="text-sm text-muted-foreground">Estes editais não entram em lote de publicação. Resolva na ficha individual ou, se a oportunidade não deve ser divulgada, arquive os selecionados.</p>}
-                {aba === "julgamento" && <p className="text-sm text-muted-foreground">Lista de acompanhamento de resultados: publicados sem prazo de inscrição.</p>}
+                {aba === "julgamento" && <p className="text-sm text-muted-foreground">Inscrições encerradas: estes editais ficam fora da fila de novas oportunidades. Se publicados, aparecem no portal como em julgamento, apenas para acompanhamento do resultado.</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-h-11 items-center gap-2">
                     <Checkbox id={`todos-${aba}`} className="h-5 w-5" checked={todos} disabled={mut.isPending} onCheckedChange={(c) => setMarcados(m => c === true ? [...new Set([...m, ...grupo.map(a => a.edital.id)])] : m.filter(id => !grupo.some(a => a.edital.id === id)))} />
@@ -294,6 +309,17 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
                       );
                     })}
                   </dl>
+                  {a.vinculos.filter(x => x.papel === "principal").map(x => {
+                    const o = x.outro, vo = rodadaVigente(o.oe_rodada);
+                    return (
+                      <div key={x.chave} data-testid={`fontes-${e.id}`} className="space-y-1 rounded-lg border border-border bg-muted p-3 text-sm text-foreground">
+                        <p className="font-medium">Oportunidade única com duas fontes</p>
+                        <p className="break-words"><span className="font-medium">{PAPEL_FONTE[e.oe_fonte?.slug ?? ""] ?? "Esta fonte"} ({e.oe_fonte?.nome}):</span> esta ficha, que será a publicada.</p>
+                        <p className="break-words"><span className="font-medium">{PAPEL_FONTE[o.oe_fonte?.slug ?? ""] ?? "Outra fonte"} ({o.oe_fonte?.nome}{semNumero(o.numero) ? "" : ` nº ${o.numero}`}):</span> {o.titulo}. Prazo registrado: {vo?.prazo_fim ? fmtData(vo.prazo_fim) : "sem rodada"}. {docsQ.data?.[o.id] ?? 0} documentos preservados. Continua vinculada como fonte complementar, sem publicação separada e sem descarte.</p>
+                        {o.url_oficial && <a href={o.url_oficial} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">Página oficial da outra fonte<ExternalLink className="h-3 w-3" aria-hidden="true" /></a>}
+                      </div>
+                    );
+                  })}
                   {a.notas.map((n, i) => <p key={i} className="text-xs text-muted-foreground">{n}</p>)}
                   {rs.length > 0 && (
                     <div className="space-y-2 rounded-lg border border-warning/40 bg-warning-light p-3">
@@ -326,7 +352,7 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
           <AlertDialogHeader>
             <AlertDialogTitle>{confirmar === "publicar" ? `Publicar ${selecionados.length} ${selecionados.length === 1 ? "edital" : "editais"} no portal?` : `Arquivar ${selecionados.length} ${selecionados.length === 1 ? "edital" : "editais"}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmar === "publicar" ? "Os editais abaixo passam a aparecer no portal dos usuários." : "Os editais abaixo saem da fila de curadoria. Nenhum registro ou documento é excluído e o arquivamento pode ser desfeito."}
+              {confirmar === "publicar" ? (aba === "julgamento" ? "Os editais abaixo passam a aparecer no portal como em julgamento, para acompanhamento do resultado, e não como oportunidades abertas." : "Os editais abaixo passam a aparecer no portal dos usuários.") : "Os editais abaixo saem da fila de curadoria. Nenhum registro ou documento é excluído e o arquivamento pode ser desfeito."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-foreground">{selecionados.map(a => <li key={a.edital.id} className="break-words">{a.edital.oe_fonte?.nome}: {a.edital.titulo}</li>)}</ul>
