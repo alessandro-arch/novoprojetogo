@@ -58,3 +58,7 @@
 - [ ] Operon: ligar a aba Propostas do Hermes à função de decisão. Bloqueio: a função só existe depois da fase A em produção.
 
 - [x] Operon fase A revisão final: SQL com decisão exclusiva, evidências protegidas, território desconhecido, condições e contrapartida persistente; 129 testes SQL, 20 HTTP e dois cenários concorrentes passaram; regressão futura 114 testes; backup/restauração e reversão verificados em banco isolado. Entrega somente SQL, relatório e ordem; nada em produção.
+
+- [x] Operon prévia: aba "Ficha com propostas" abre rascunhos de qualquer fonte já com as propostas vigentes do Hermes (TL;DR, requisitos, restrição IES, matriz, contrapartida, abrangência, cronograma), "Usar sugestões selecionadas" só em tela e IA só para lacunas ou nova análise; 357 testes passaram e os sete rascunhos CNPq foram conferidos em computador e celular com cópia isolada dos dados reais, sem gravação.
+- [ ] Operon ficha com propostas: validação visual pela conta real de curador e chamada real da IA. Bloqueio: Supabase externo sem sessão autenticada para teste automatizado; aguarda Alessandro na prévia.
+- [ ] Operon: propostas do Hermes de resumo_tldr, requisitos_ies, abrangencia, matriz e contrapartida estruturada para os sete rascunhos CNPq. Bloqueio: o Hermes ainda não as gravou em oe_extracao.
