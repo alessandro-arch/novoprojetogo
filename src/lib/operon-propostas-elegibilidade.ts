@@ -23,7 +23,7 @@ export interface PropostaElegibilidade {
   tipo_participante: TipoParticipante; papel: Papel; natureza: Natureza; forma: Forma | null; estado: EstadoElegibilidade;
   condicao: string | null; territorio: string | null; evidencia: string; confianca: string | null;
   pendencia: string | null; observacao: string | null; condicoes_aplicaveis: string[];
-  documento: DocRef | null; retificacoes: DocRef[]; pagina: number | null; item?: string | null; documento_id?: string | null;
+  documento: DocRef | null; retificacoes: DocRef[]; pagina: number | null; item?: string | null; documento_id?: string | null; trecho_literal?: string | null; distincao?: string | null; identificacao?: string | null;
 }
 export type Leitura = { ok: true; proposta: PropostaElegibilidade } | { ok: false; id: string; edital_id: string; erro: string; bruto: string | null };
 
@@ -58,12 +58,13 @@ export function lerProposta(l: LinhaExtracaoElegibilidade): Leitura {
     id: l.id, edital_id: l.edital_id,
     tipo_participante: v.tipo_participante as TipoParticipante, papel: v.papel as Papel, natureza: v.natureza as Natureza,
     forma: forma as Forma | null, estado: v.estado as EstadoElegibilidade,
-    condicao: texto(v.condicao), territorio: texto(v.territorio), evidencia: texto(v.evidencia) ?? texto(l.trecho_origem) ?? "",
+    trecho_literal: texto(v.trecho), distincao: texto(v.distincao), identificacao: texto(v.identificacao),
+    condicao: texto(v.condicao), territorio: texto(v.territorio), evidencia: texto(v.evidencia) ?? texto(v.trecho) ?? texto(l.trecho_origem) ?? "",
     confianca: texto(v.confianca) ?? l.confianca, pendencia: texto(v.pendencia), observacao: texto(v.observacao),
     condicoes_aplicaveis: Array.isArray(v.condicoes_aplicaveis) ? v.condicoes_aplicaveis.map(texto).filter((t): t is string => !!t) : [],
     documento: documentoDaLinha(l, l.documento_id ?? (v.documento as Record<string, unknown>)?.id ?? v.documento_id) ?? docRef(v.documento) ?? (urlSegura(l.url_origem) ? { legenda: "Documento oficial", url: urlSegura(l.url_origem), versao: null } : null),
     retificacoes: Array.isArray(v.retificacoes_consideradas) ? v.retificacoes_consideradas.map(docRef).filter((d): d is DocRef => !!d) : [],
-    pagina: l.pagina, item: texto(v.item), documento_id: documentoDaLinha(l, l.documento_id ?? (v.documento as Record<string, unknown>)?.id ?? v.documento_id)?.id ?? null,
+    pagina: l.pagina ?? (typeof v.pagina === "number" ? v.pagina : null), item: texto(v.item), documento_id: documentoDaLinha(l, l.documento_id ?? (v.documento as Record<string, unknown>)?.id ?? v.documento_id)?.id ?? null,
   } };
 }
 
@@ -152,6 +153,8 @@ const FORMA_DO_ESTADO: Partial<Record<EstadoElegibilidade, Forma>> = { permitido
 /** O que impede a classificação de entrar na matriz definitiva. Lista vazia = pode ser aprovada. */
 export function bloqueios(p: PropostaElegibilidade, c: Correcao = correcaoInicial(p)): string[] {
   const b: string[] = [];
+  if (c.papel === "parceira" && /(?:pesquisadores|integrantes|membros)[^.;]*equipe|equipe[^.;]*vinculad/i.test(p.trecho_literal ?? p.evidencia))
+    b.push("Vínculo de integrante da equipe não comprova parceria institucional. Exige evidência específica do papel de parceira.");
   if (!p.evidencia.trim()) b.push("Sem evidência documental: não há o que confirmar.");
   const problema = problemaCombinacao(c.tipo_participante, c.natureza);
   if (problema && problema.codigo !== "natureza_fora_do_padrao") b.push(problema.texto);
@@ -202,6 +205,7 @@ export function agruparPorEdital(linhas: LinhaExtracaoElegibilidade[]): GrupoEdi
   const grupos = new Map<string, GrupoEdital>();
   for (const l of linhas) {
     if (l.campo !== CAMPO_ELEGIBILIDADE || l.status !== "pendente") continue;
+    try { if (JSON.parse(l.valor ?? "")?.superado === true) continue; } catch { /* Exibir como ilegível. */ }
     const edital = l.oe_edital ?? { id: l.edital_id, numero: null, ano: null, titulo: "Edital não identificado", status_curadoria: "rascunho", url_oficial: null, oe_fonte: null };
     if (!grupos.has(l.edital_id)) grupos.set(l.edital_id, { edital, propostas: [], ilegiveis: [] });
     const lido = lerProposta(l);

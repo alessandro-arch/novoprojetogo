@@ -11,7 +11,7 @@ import type { LinhaExtracaoElegibilidade } from "@/lib/operon-propostas-elegibil
 import { decidirContrapartida, documentoDaEvidencia, evidenciasDaContrapartida, limitesPendentes, linkDaEvidencia, objeto, separarContrapartidas, textoEstruturado, type DadosContrapartida, type DecisaoContrapartida, type PropostaContrapartida } from "@/lib/operon-contrapartidas";
 
 const CAMPOS = { exigencia: "Exigência", modalidade: "Modalidade", responsavel_pelo_aporte: "Responsável pelo aporte", percentual: "Percentual da contrapartida", valor_minimo: "Valor mínimo", base_de_calculo: "Base de cálculo", faixas_de_faturamento: "Faixas de faturamento", excecoes: "Exceções" };
-const ROTULOS: Record<string, string> = { obrigatoria: "Obrigatória", dispensada: "Dispensada", facultativa: "Facultativa", nao_confirmada: "Não confirmada", financeira: "Financeira", economica: "Econômica", ambas: "Financeira e econômica" };
+const ROTULOS: Record<string, string> = { obrigatoria: "Obrigatória", dispensada: "Dispensada", facultativa: "Facultativa", nao_confirmada: "Não confirmada", nao_informado: "Não confirmado (vocabulário recebido do Hermes)", financeira: "Financeira", economica: "Econômica", ambas: "Financeira e econômica" };
 function Evidencia({ p, e }: { p: PropostaContrapartida; e: DadosContrapartida }) {
   const d = documentoDaEvidencia(p, e), url = d?.url ?? linkDaEvidencia(e);
   return <figure className="space-y-1 rounded-lg border border-border p-3 text-sm">

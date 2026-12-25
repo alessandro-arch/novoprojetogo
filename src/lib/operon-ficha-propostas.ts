@@ -1,6 +1,7 @@
 // Ficha da prévia v2.2: leitura das propostas vigentes do Hermes em oe_extracao, de qualquer fonte.
 // Regras puras, sem escrita: usar uma sugestão só a leva para a revisão em tela; não aprova, não salva e não publica.
 import { ROTULO_PROPOSTA_RESTRICAO, ROTULO_RESTRICAO } from "./operon-v21";
+import { lerProposta, bloqueios, type LinhaExtracaoElegibilidade } from "./operon-propostas-elegibilidade";
 import type { CampoIA, SugestoesIA } from "./operon-ia";
 
 export type SecaoId = "resumo_tldr" | "requisitos_ies" | "restricao_ies" | "matriz" | "contrapartida" | "abrangencia" | "cronograma" | "textos" | "outros";
@@ -10,7 +11,7 @@ export type Origem = "hermes" | "ia";
 
 export interface LinhaFicha {
   id: string; edital_id: string; campo: string; valor: string | null; trecho_origem: string | null; url_origem: string | null;
-  documento_id: string | null; pagina: number | null; confianca: string | null; status: string; created_at: string | null; origem?: Origem;
+  documento_id: string | null; pagina: number | null; confianca: string | null; status: string; created_at: string | null; revisado_por?: string | null; revisado_em?: string | null; origem?: Origem;
 }
 export interface EditalFicha {
   id: string; numero: string | null; ano: number | null; titulo: string; status_curadoria: string; situacao: string | null; url_oficial: string | null;
@@ -37,6 +38,7 @@ export const CAMPOS_HERMES: Record<string, DefCampo> = {
   contrapartida_estruturada: { secao: "contrapartida", rotulo: "Contrapartida estruturada", papel: "estruturado" },
   contrapartida: { secao: "contrapartida", rotulo: "Contrapartida em texto (formato legado)", papel: "proposta", destino: "contrapartida", legado: true },
   abrangencia: { secao: "abrangencia", rotulo: "Abrangência", papel: "proposta", destino: "abrangencia" },
+  elegibilidade_territorial: { secao: "abrangencia", rotulo: "Elegibilidade territorial", papel: "apoio" },
   elegibilidade_territorial_confap: { secao: "abrangencia", rotulo: "Elegibilidade territorial (CONFAP)", papel: "apoio" },
   publicado_em: { secao: "cronograma", rotulo: "Data de publicação", papel: "proposta", destino: "publicado_em" },
   prazo_submissao: { secao: "cronograma", rotulo: "Prazo de submissão", papel: "proposta", destino: "prazo_fim" },
@@ -70,7 +72,7 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export const cortado = (v: string | null | undefined) => /(\.\.\.|…)$/.test(limpo(v));
 const vazioOuCortado = (v: string | null | undefined) => !limpo(v) || cortado(v);
 const instante = (v: string | null) => { const t = Date.parse(v ?? ""); return Number.isNaN(t) ? 0 : t; };
-function superadaNoJson(l: LinhaFicha) {
+export function superadaNoJson(l: LinhaFicha) {
   if (!limpo(l.valor).startsWith("{")) return false;
   try { return (JSON.parse(l.valor!) as { superado?: unknown })?.superado === true; } catch { return false; }
 }
@@ -100,6 +102,8 @@ const diaSP = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZ
 /** Data sem hora fica só a data, sem inventar horário nem converter fuso. */
 export function dataProposta(v: string | null): { texto: string; dia: string } | null {
   const t = limpo(v);
+  const local = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+  if (local) return dataProposta(`${local[3]}-${local[2]}-${local[1]}`);
   const so = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
   if (so) return Number.isNaN(Date.parse(`${t}T12:00:00Z`)) ? null : { texto: `${so[3]}/${so[2]}/${so[1]}`, dia: `${so[3]}/${so[2]}/${so[1]}` };
   if (!/^\d{4}-\d{2}-\d{2}T/.test(t) || Number.isNaN(Date.parse(t))) return null;
@@ -114,6 +118,29 @@ export function horaProposta(v: string | null): string | null {
 interface RodadaIAValor { abertura: string | null; prazo_fim: string | null; resultado_em: string | null }
 function rodadasIA(v: string | null): RodadaIAValor[] | null {
   try { const r = JSON.parse(v ?? ""); return Array.isArray(r) && r.length ? r as RodadaIAValor[] : null; } catch { return null; }
+}
+
+/** Texto e JSON coexistem no contrato; nunca aplica um objeto inteiro em um campo textual. */
+export function dadosDaLinha(l: LinhaFicha): Record<string, unknown> | null {
+  try { const v = JSON.parse(l.valor ?? ""); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; }
+}
+export function valorDaLinha(l: LinhaFicha): string {
+  const d = dadosDaLinha(l);
+  return d ? (typeof d.valor === "string" ? d.valor : "") : limpo(l.valor);
+}
+export function evidenciaDaLinha(l: LinhaFicha): string {
+  const d = dadosDaLinha(l);
+  return typeof d?.evidencia === "string" ? d.evidencia : l.trecho_origem ?? "";
+}
+export function inconsistenciasSemanticas(l: LinhaFicha, linhas: LinhaFicha[]): string[] {
+  if (!["requisitos_ies", "resumo_tldr", "restricao_ies_sugerida"].includes(l.campo)) return [];
+  const empresaExecutora = linhas.some(x => {
+    const d = dadosDaLinha(x);
+    return x.campo === "elegibilidade_participante" && d?.tipo_participante === "empresa" && d.papel === "executora" && d.estado === "permitido";
+  });
+  const t = l.valor ?? "";
+  return empresaExecutora && /deve ser ICT|deve ser uma ICT|não como executora|exclui_privadas_com_fins_lucrativos/i.test(t)
+    ? ["Divergência institucional: a matriz propõe empresa privada brasileira como executora, mas este texto/restrição limita a execução a ICT. Confira o item 3.3/3.3.1 e não estenda a definição de ICT às empresas."] : [];
 }
 
 /** Conteúdo que já está na ficha para o destino; null quando não há nada. */
@@ -136,10 +163,12 @@ export interface Avaliacao {
 }
 
 /** Decide se uma proposta pode ser levada à ficha. Conteúdo curado nunca é sobrescrito; sugestão revisada não volta a ser usada. */
-export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaFicha[]): Avaliacao {
+export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaFicha[], vigentes: LinhaFicha[] = []): Avaliacao {
   const def = defCampo(linha.campo), origem = linha.origem ?? "hermes", avisos: string[] = [];
   const base = { linha, def, origem, avisos };
-  const bruto = limpo(linha.valor);
+  const bruto = valorDaLinha(linha);
+  const dados = dadosDaLinha(linha);
+  avisos.push(...inconsistenciasSemanticas(linha, vigentes));
   const nao = (motivo: string, exibicao = bruto || "Sem valor"): Avaliacao => ({ ...base, exibicao, valorDestino: null, selecionavel: false, motivo });
   if (!bruto) return nao("A proposta veio sem valor.");
   if (def.papel !== "proposta" || !def.destino) return nao(def.secao === "outros" ? "Este campo ainda não tem lugar na ficha." : "Informação de apoio: não preenche campo da ficha.");
@@ -164,17 +193,23 @@ export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaF
     valor = rs ? bruto : null;
     exibicao = rs ? rs.map((r, i) => `Rodada ${i + 1}: ${[r.abertura && `abertura ${dataProposta(r.abertura)?.texto}`, r.prazo_fim && `prazo ${dataProposta(r.prazo_fim)?.texto}`, r.resultado_em && `resultado ${dataProposta(r.resultado_em)?.texto}`].filter(Boolean).join(", ")}`).join("\n") : bruto;
   }
+  if (destino === "abrangencia" && bruto === "nacional" && !/abrang[êe]ncia nacional|todo o (?:territ[óo]rio nacional|brasil)|qualquer (?:UF|unidade da federa[çc][ãa]o)|todas as (?:UFs|unidades da federa[çc][ãa]o)/i.test(evidenciaDaLinha(linha)))
+    avisos.push("Abrangência nacional sem evidência explícita: o rótulo nacional, sozinho, não comprova participação de qualquer UF.");
+  if (dados?.por_papel) avisos.push("Restrição específica por papel: confira executora e parceira separadamente; não aplicar como restrição geral da ficha.");
+  if (["objetivo", "quem_pode"].includes(destino) && cortado(curadoAtual(destino, edital, rodadas)) && bruto.length <= 120)
+    avisos.push("Texto possivelmente incompleto: a ficha original está cortada e esta proposta ainda tem até 120 caracteres. Conferir o texto integral.");
   if (cortado(bruto)) avisos.push("Texto cortado pelo coletor: termina com reticências e não traz o trecho completo.");
   if (def.legado) avisos.push("Formato legado em texto, preservado. A contrapartida estruturada, quando houver, é revisada à parte.");
   const com = (motivo: string): Avaliacao => ({ ...base, exibicao, valorDestino: null, selecionavel: false, motivo });
+  const atual = curadoAtual(destino, edital, rodadas);
+  const textoLivre = ["resumo_tldr", "objetivo", "quem_pode", "recursos", "requisitos_ies", "contrapartida"].includes(destino);
+  if (atual && textoLivre && atual === valor) return com("Igual ao que já está na ficha.");
+  if (atual) return com("A ficha já tem conteúdo neste campo, e ele é preservado.");
+  if (avisos.some(a => /Divergência institucional|sem evidência explícita|Restrição específica por papel|Texto possivelmente incompleto/.test(a))) return com("Exige revisão humana antes de usar esta sugestão.");
   if (linha.status !== "pendente") return com("Esta proposta já foi revisada pela curadoria.");
   if (valor == null) return com(destino === "restricao_ies" ? "Sem equivalente no campo publicado: a incompatibilidade vai para a matriz de participantes, não para o resumo."
     : destino === "hora_declarada" ? "Horário fora do formato esperado: defina manualmente na curadoria." : "Valor fora do vocabulário ou do formato esperado para este campo.");
   if (destino === "hora_declarada" && rodadas.length > 1) return com("Há mais de uma rodada: a curadoria precisa indicar a qual o horário se refere.");
-  const atual = curadoAtual(destino, edital, rodadas);
-  const textoLivre = ["resumo_tldr", "objetivo", "quem_pode", "recursos", "requisitos_ies", "contrapartida"].includes(destino);
-  if (atual && textoLivre && atual === valor) return com("Igual ao que já está na ficha.");
-  if (atual && !(textoLivre && cortado(atual))) return com("A ficha já tem conteúdo neste campo, e ele é preservado.");
   return { ...base, exibicao, valorDestino: valor, selecionavel: true, motivo: null };
 }
 
@@ -210,13 +245,13 @@ const IA_TEXTOS: { destino: Destino; campoIA: CampoIA; secao: SecaoId; rotulo: s
 /** Lacuna: a ficha está vazia ou cortada e o Hermes não enviou proposta completa. Só nas lacunas a IA complementa por padrão. */
 export function lacunasDaFicha(edital: EditalFicha, rodadas: RodadaFicha[], vigentes: LinhaFicha[]): Lacuna[] {
   const lacunas: Lacuna[] = [];
-  const doDestino = (d: Destino) => vigentes.filter(l => defCampo(l.campo).destino === d && limpo(l.valor));
+  const doDestino = (d: Destino) => vigentes.filter(l => defCampo(l.campo).destino === d && valorDaLinha(l));
   for (const c of IA_TEXTOS) {
     if (!vazioOuCortado(curadoAtual(c.destino, edital, rodadas))) continue;
     const propostas = doDestino(c.destino);
     if (c.destino === "contrapartida" && vigentes.some(l => l.campo === "contrapartida_estruturada")) continue;
     if (!propostas.length) lacunas.push({ secao: c.secao, rotulo: c.rotulo, campoIA: c.campoIA, motivo: "O Hermes ainda não enviou proposta." });
-    else if (propostas.every(l => cortado(l.valor))) lacunas.push({ secao: c.secao, rotulo: c.rotulo, campoIA: c.campoIA, motivo: "A proposta do Hermes está cortada." });
+    else if (propostas.every(l => cortado(valorDaLinha(l)))) lacunas.push({ secao: c.secao, rotulo: c.rotulo, campoIA: c.campoIA, motivo: "A proposta do Hermes está cortada." });
   }
   if (!rodadas.length && !doDestino("prazo_fim").length) lacunas.push({ secao: "cronograma", rotulo: "Cronograma", campoIA: "rodadas", motivo: "Sem rodadas registradas e sem prazo proposto." });
   if (!vigentes.some(l => l.campo === "elegibilidade_participante")) lacunas.push({ secao: "matriz", rotulo: "Matriz de participantes", campoIA: null, motivo: "O Hermes ainda não enviou classificações individuais. A IA não classifica participantes." });
@@ -235,4 +270,28 @@ export function linhasDaIA(editalId: string, sugestoes: SugestoesIA, permitidos:
     return [{ id: `ia:${campo}`, edital_id: editalId, campo, valor: typeof s.valor === "string" ? s.valor : JSON.stringify(s.valor), trecho_origem: s.trecho_origem,
       url_origem: null, documento_id: null, pagina: null, confianca: null, status: "pendente", created_at: agora, origem: "ia" as const }];
   });
+}
+
+/** Só problemas que precisam de decisão humana; não trata campo curado preservado como erro. */
+export function pendenciasDaFicha(edital: EditalFicha, rodadas: RodadaFicha[], linhas: LinhaFicha[]) {
+  const { vigentes } = separarVigentes(linhas);
+  const itens = lacunasDaFicha(edital, rodadas, vigentes).map(l => `${l.rotulo}: ${l.motivo}`);
+  for (const l of vigentes) {
+    const a = avaliar(l, edital, rodadas, vigentes);
+    itens.push(...a.avisos.filter(t => !t.startsWith("Formato legado")).map(t => `${a.def.rotulo}: ${t}`));
+    if (l.campo === "elegibilidade_participante") {
+      const r = lerProposta(l as LinhaExtracaoElegibilidade);
+      if (!r.ok) itens.push(`Matriz: proposta ${l.id} ilegível.`);
+      else itens.push(...bloqueios(r.proposta).map(t => `Matriz (${r.proposta.tipo_participante}/${r.proposta.papel}): ${t}`));
+    }
+    const d = dadosDaLinha(l);
+    if (l.campo === "contrapartida_estruturada") {
+      if (d?.motivo_lacuna) itens.push(`Contrapartida: ${d.motivo_lacuna}`);
+      if (!Array.isArray(d?.evidencias) || !d.evidencias.length) itens.push("Contrapartida: sem evidência documental da exigência.");
+      if (d?.percentual == null || d?.valor_minimo == null) itens.push("Contrapartida: percentual/valor mínimo desconhecidos, não equivalem a zero.");
+    }
+    if (["resumo_tldr", "requisitos_ies", "elegibilidade_participante", "contrapartida_estruturada", "prazo_submissao"].includes(l.campo) && (l.pagina == null || !d?.item))
+      itens.push(`${defCampo(l.campo).rotulo}: referência de seção/item ou página incompleta.`);
+  }
+  return [...new Set(itens)];
 }

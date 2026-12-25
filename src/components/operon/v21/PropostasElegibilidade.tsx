@@ -96,6 +96,8 @@ function CartaoProposta({ p, decisao, onDecidir, onDesfazer }: {
       {p.observacao && <div className="sm:col-span-2"><dt className="inline font-medium text-foreground">Observação do coletor: </dt><dd className="inline text-muted-foreground">{p.observacao}</dd></div>}
       {p.pendencia && <div className="sm:col-span-2"><dt className="inline font-medium text-foreground">Pendência: </dt><dd className="inline text-muted-foreground">{p.pendencia}</dd></div>}
     </dl>
+    {p.distincao && <p className="rounded-lg border border-border p-2 text-sm">{p.distincao}</p>}
+    {p.trecho_literal && p.trecho_literal !== p.evidencia && <figure className="space-y-1 rounded-lg border border-border p-3 text-sm"><figcaption>Trecho literal preservado pelo Hermes</figcaption><blockquote className="break-words">{p.trecho_literal}</blockquote></figure>}
     {esferas.length > 0 && <p className="rounded-lg border border-border bg-accent p-2 text-sm text-foreground">
       Exigência específica para ICT pública {esferas.map(e => ROTULO_ESFERA[e]).join(" e ")}. Ela não se aplica às demais esferas públicas, que não são citadas neste trecho.</p>}
     <figure className="space-y-1.5 rounded-lg border border-border bg-card p-3">

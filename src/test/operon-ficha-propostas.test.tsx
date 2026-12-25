@@ -78,7 +78,7 @@ describe("Ficha com propostas: sete rascunhos reais do CNPq, consulta de 25/12/2
     expect(avaliar(linha, { ...f.edital, restricao_ies: "somente_publicas" }, f.rodadas)).toMatchObject({ selecionavel: false, motivo: expect.stringMatching(/preservado/) });
     expect(avaliar({ ...linha, status: "aprovado" }, f.edital, f.rodadas).selecionavel).toBe(false);
     expect(avaliar({ ...linha, campo: "abrangencia", valor: "todo o Brasil" }, f.edital, f.rodadas).selecionavel).toBe(false);
-    expect(avaliar({ ...linha, campo: "abrangencia", valor: "nacional" }, f.edital, f.rodadas).selecionavel).toBe(true);
+    expect(avaliar({ ...linha, campo: "abrangencia", valor: "nacional", trecho_origem: "Abrangência nacional: participação de qualquer UF." }, f.edital, f.rodadas).selecionavel).toBe(true);
     expect(avaliar({ ...linha, campo: "hora_limite_sugerida", valor: "meio-dia" }, f.edital, f.rodadas).selecionavel).toBe(false);
     expect(avaliar({ ...linha, campo: "hora_limite_sugerida", valor: "17h" }, f.edital, [...f.rodadas, { ...f.rodadas[0], id: "x", ordem: 2 }]).selecionavel).toBe(false);
   });

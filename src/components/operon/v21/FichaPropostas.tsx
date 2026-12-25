@@ -22,7 +22,7 @@ import { gerarSugestoes, type CampoIA, type SugestoesIA } from "@/lib/operon-ia"
 import { ROTULO_RESTRICAO } from "@/lib/operon-v21";
 import { urlSegura, type LinhaExtracaoElegibilidade } from "@/lib/operon-propostas-elegibilidade";
 import {
-  avaliar, cortado, curadoAtual, defCampo, lacunasDaFicha, linhasDaIA, ROTULO_STATUS, SECOES, separarVigentes, usarSelecionadas,
+  avaliar, dadosDaLinha, evidenciaDaLinha, pendenciasDaFicha, cortado, curadoAtual, defCampo, lacunasDaFicha, linhasDaIA, ROTULO_STATUS, SECOES, separarVigentes, usarSelecionadas,
   type Avaliacao, type Destino, type DocumentoFicha, type EditalFicha, type EmUso, type LinhaFicha, type RodadaFicha, type SecaoId,
 } from "@/lib/operon-ficha-propostas";
 
@@ -43,9 +43,10 @@ function Evidencia({ a, documentos }: { a: Avaliacao; documentos: DocumentoFicha
   const url = urlSegura(doc?.url) ?? urlSegura(l.url_origem);
   return <div className="space-y-1 rounded-lg border border-border p-3">
     <p className="text-xs font-medium text-muted-foreground">Evidência</p>
-    {l.trecho_origem
-      ? <blockquote className="whitespace-pre-line break-words border-l-2 border-border pl-2 text-sm text-muted-foreground">{l.trecho_origem}</blockquote>
+    {evidenciaDaLinha(l)
+      ? <blockquote className="whitespace-pre-line break-words border-l-2 border-border pl-2 text-sm text-muted-foreground">{evidenciaDaLinha(l)}</blockquote>
       : <p className="text-sm text-foreground">Sem trecho de origem. Confira o documento antes de usar.</p>}
+    {dadosDaLinha(l)?.item != null && <p className="text-xs text-muted-foreground">Seção/item: {String(dadosDaLinha(l)!.item)}</p>}
     <p className="text-xs text-muted-foreground">{l.pagina ? `Página ${l.pagina}` : "Página não informada"}{doc ? `, ${doc.rotulo}, versão ${doc.versao}` : ""}</p>
     {url
       ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary underline underline-offset-2 break-all">Abrir o documento oficial<ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /></a>
@@ -69,6 +70,8 @@ function CartaoProposta({ a, documentos, marcada, emUso, onMarcar }: { a: Avalia
       </div>
       <Evidencia a={a} documentos={documentos} />
     </div>
+    {dadosDaLinha(l)?.por_papel && typeof dadosDaLinha(l)!.por_papel === "object" && <div className="space-y-1 rounded-lg border border-border p-3 text-sm"><p className="font-medium">Restrições por papel, não gerais</p>{Object.entries(dadosDaLinha(l)!.por_papel as Record<string, unknown>).map(([papel, valor]) => <p key={papel}>{papel}: {ROTULO_RESTRICAO[String(valor)] ?? String(valor)}</p>)}</div>}
+    {dadosDaLinha(l) && <details className="rounded-lg border border-border p-2 text-sm"><summary className="cursor-pointer">Detalhes da proposta: papéis, condições e histórico original</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(dadosDaLinha(l), null, 2)}</pre></details>}
     {a.avisos.map(t => <p key={t} className="flex gap-2 rounded-lg border border-warning/40 bg-warning-light p-2 text-sm text-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />{t}</p>)}
     {a.selecionavel && !emUso
       ? <div className="flex items-start gap-2"><Checkbox id={id} checked={marcada} onCheckedChange={v => onMarcar(v === true)} className="mt-0.5" /><Label htmlFor={id} className="font-normal leading-snug">Selecionar esta sugestão para {a.def.rotulo}</Label></div>
@@ -86,8 +89,9 @@ export function FichaPropostasView({ edital, linhas, rodadas, documentos, curado
   const [ia, setIa] = useState<LinhaFicha[]>([]);
   const [marcadas, setMarcadas] = useState<Partial<Record<Destino, string>>>({});
   const [emUso, setEmUso] = useState<EmUso[]>([]);
-  const avaliacoes = useMemo(() => [...vigentes, ...ia].filter(l => !["estruturado", "resumo_coletor"].includes(defCampo(l.campo).papel)).map(l => avaliar(l, edital, rodadas)), [vigentes, ia, edital, rodadas]);
+  const avaliacoes = useMemo(() => [...vigentes, ...ia].filter(l => !["estruturado", "resumo_coletor"].includes(defCampo(l.campo).papel)).map(l => avaliar(l, edital, rodadas, vigentes)), [vigentes, ia, edital, rodadas]);
   const lacunas = useMemo(() => lacunasDaFicha(edital, rodadas, vigentes), [edital, rodadas, vigentes]);
+  const pendencias = useMemo(() => pendenciasDaFicha(edital, rodadas, linhas), [edital, rodadas, linhas]);
   const lacunasIA = lacunas.flatMap(l => l.campoIA && !ia.some(i => defCampo(i.campo).secao === l.secao) ? [l.campoIA] : []);
   const nMarcadas = Object.values(marcadas).filter(Boolean).length;
   const comEdital = (l: LinhaFicha): LinhaExtracaoElegibilidade => ({ ...l, oe_edital: { ...edital, oe_documento: documentos } });
@@ -103,8 +107,9 @@ export function FichaPropostasView({ edital, linhas, rodadas, documentos, curado
     },
     onError: (e: Error) => toast({ title: "Não foi possível gerar com IA", description: e.message, variant: "destructive" }),
   });
-  const usar = () => {
-    const r = usarSelecionadas(avaliacoes, Object.values(marcadas).filter((v): v is string => !!v), emUso);
+  const usar = (todas = false) => {
+    const ids = todas ? avaliacoes.filter(a => a.selecionavel && a.origem === "hermes" && !emUso.some(e => e.destino === a.def.destino)).map(a => a.linha.id) : Object.values(marcadas).filter((v): v is string => !!v);
+    const r = usarSelecionadas(avaliacoes, ids, emUso);
     setEmUso(r.emUso); setMarcadas({});
     toast({ title: `${r.emUso.length - emUso.length} sugestão(ões) levada(s) para a revisão`, description: r.recusadas.length ? `${r.recusadas.length} não pôde ser usada: ${r.recusadas[0].motivo}` : "Nada foi salvo, aprovado ou publicado. As propostas continuam aguardando revisão." });
   };
@@ -149,8 +154,10 @@ export function FichaPropostasView({ edital, linhas, rodadas, documentos, curado
         onMarcar={v => a.def.destino && setMarcadas(m => ({ ...m, [a.def.destino!]: v ? a.linha.id : undefined }))} />)}
       {lac.map(l => <p key={l.rotulo} className="rounded-lg border border-dashed border-border p-3 text-sm text-foreground"><span className="font-medium">Lacuna em {l.rotulo}.</span> {l.motivo}</p>)}
       {!daSecao.length && !lac.length && secao !== "matriz" && secao !== "contrapartida" && <p className="text-sm text-muted-foreground">Sem proposta do Hermes para esta parte.</p>}
+      {superadas.filter(l => defCampo(l.campo).secao === secao && defCampo(l.campo).papel === "estruturado").length > 0 && secao === "matriz" && <details className="rounded-lg border border-border p-3 text-sm"><summary className="cursor-pointer">Histórico de classificações superadas</summary>{superadas.filter(l => l.campo === "elegibilidade_participante").map(l => <div key={l.id} className="mt-2 space-y-2"><Badge variant="secondary">Superada, somente histórico</Badge><CartaoProposta a={avaliar(l, edital, rodadas)} documentos={documentos} marcada={false} emUso={false} onMarcar={() => {}} /><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{l.valor}</pre></div>)}</details>}
+      {vigentes.filter(l => defCampo(l.campo).secao === secao && defCampo(l.campo).papel === "estruturado" && l.status !== "pendente").map(l => <div key={l.id} className="rounded-lg border border-border p-3"><Badge variant="secondary">{ROTULO_STATUS[l.status] ?? l.status} — somente leitura</Badge><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{l.valor}</pre><p className="text-xs text-muted-foreground">Revisor: {l.revisado_por ?? "não informado"}; data: {dia(l.revisado_em ?? null)}</p></div>)}
       {antigas.length > 0 && <details className="rounded-lg border border-border p-3 text-sm"><summary className="cursor-pointer font-medium">Versões anteriores, fora da revisão corrente ({antigas.length})</summary>
-        <ul className="mt-2 space-y-2">{antigas.map(l => <li key={l.id} className="break-words text-muted-foreground">{defCampo(l.campo).rotulo}, {dia(l.created_at)}: {l.valor}</li>)}</ul></details>}
+        <ul className="mt-2 space-y-2">{antigas.map(l => <li key={l.id}><CartaoProposta a={avaliar(l, edital, rodadas)} documentos={documentos} marcada={false} emUso={false} onMarcar={() => {}} /></li>)}</ul></details>}
     </>;
   };
 
@@ -164,7 +171,8 @@ export function FichaPropostasView({ edital, linhas, rodadas, documentos, curado
       <CardContent className="space-y-3">
         <p className="text-sm text-foreground">{vigentes.length} proposta(s) vigente(s) do Hermes carregada(s) ao abrir a ficha, {superadas.length} anterior(es) fora da revisão corrente, {lacunas.length} lacuna(s).</p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={usar} disabled={!nMarcadas}>Usar sugestões selecionadas{nMarcadas ? ` (${nMarcadas})` : ""}</Button>
+          <Button onClick={() => usar(true)} disabled={!avaliacoes.some(a => a.selecionavel && a.origem === "hermes" && !emUso.some(e => e.destino === a.def.destino))}>Usar todas as sugestões válidas</Button>
+          <Button onClick={() => usar()} disabled={!nMarcadas}>Usar sugestões selecionadas{nMarcadas ? ` (${nMarcadas})` : ""}</Button>
           <Button variant="outline" disabled={!lacunasIA.length || iaMut.isPending} onClick={() => iaMut.mutate(false)}>
             {iaMut.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="mr-1 h-4 w-4" aria-hidden="true" />}Gerar com IA para as lacunas{lacunasIA.length ? ` (${lacunasIA.length})` : ""}
           </Button>
@@ -181,6 +189,7 @@ export function FichaPropostasView({ edital, linhas, rodadas, documentos, curado
         {emUso.length > 0 && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm text-foreground">{emUso.length} sugestão(ões) em uso nesta revisão: {emUso.map(e => e.rotulo).join(", ")}. Nada foi salvo.</p>}
       </CardContent>
     </Card>
+    {pendencias.length > 0 && <section aria-label="Pendências que exigem revisão humana" className="space-y-2 rounded-xl border border-warning/40 bg-warning-light p-4"><h3 className="text-sm font-semibold">Pendências que exigem revisão humana</h3><ul className="space-y-1 text-sm">{pendencias.map(t => <li key={t}>{t}</li>)}</ul></section>}
     {SECOES.filter(s => s.id !== "outros" || avaliacoes.some(a => a.def.secao === "outros")).map(s => <Card key={s.id}>
       <CardHeader><CardTitle className="text-base">{s.titulo}</CardTitle></CardHeader>
       <CardContent className="space-y-3">{corpo(s.id)}</CardContent>
@@ -212,7 +221,7 @@ export default function FichaPropostas() {
     queryKey: ["oe-previa-ficha", user?.id, edital?.id], enabled: !!user && !!edital,
     queryFn: async () => {
       const [x, r, d] = await Promise.all([
-        supabase.from("oe_extracao").select("id, edital_id, campo, valor, trecho_origem, url_origem, documento_id, pagina, confianca, status, created_at").eq("edital_id", edital!.id).order("created_at", { ascending: true }),
+        supabase.from("oe_extracao").select("id, edital_id, campo, valor, trecho_origem, url_origem, documento_id, pagina, confianca, status, created_at, revisado_por, revisado_em").eq("edital_id", edital!.id).order("created_at", { ascending: true }),
         supabase.from("oe_rodada").select("id, edital_id, ordem, abertura, prazo_fim, resultado_em, texto_original").eq("edital_id", edital!.id).order("ordem", { ascending: true }),
         supabase.from("oe_documento").select("id, edital_id, rotulo, tipo, url, versao, formato").eq("edital_id", edital!.id),
       ]);
