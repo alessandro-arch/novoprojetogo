@@ -66,3 +66,5 @@
 
 - [x] Operon curadoria (tela atual): propostas superadas fora da seleção corrente, sucessora válida priorizada, só texto legível, histórico separado e bloqueio de conteúdo inválido, para todas as fontes e campos; 380 testes passaram e CNPq 22/2026 conferido em computador e celular com os registros reais e sessão de teste interceptada. Sem schema, dados, permissões ou publicação.
 - [ ] Operon curadoria: publicar a correção das superadas. Bloqueio: aguarda autorização de Alessandro.
+
+- [x] Operon contrapartida pública: apresentação compartilhada no catálogo e ficha, dispensa explícita e orientação com link para incompletas; 403 testes passaram, computador/celular conferidos com exemplos e sessão interceptada na prévia. Sem publicação, consulta a rascunhos ou mudanças de dados/schema/permissões.

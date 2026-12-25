@@ -11,6 +11,7 @@ import FonteBadge from "@/components/operon/FonteBadge";
 import AbrangenciaBadge from "@/components/operon/AbrangenciaBadge";
 import { ValorBloco } from "@/components/operon/ValorEdital";
 import SeguirEditalButton from "@/components/operon/SeguirEditalButton";
+import ContrapartidaPublica from "@/components/operon/ContrapartidaPublica";
 import { ErroOperon, RestricaoIes, SituacaoEdital, PrazoTexto } from "@/components/operon/PortalEditalUI";
 import { fmtData, rodadaVigente, situacaoEdital } from "./CuradoriaPage";
 import { carregarFicha, carregarDocumentos, carregarEventosPublicados, montarLinhaDoTempo, numeroEdital, normalizarBusca, rotuloEvento, temRestricaoIes } from "@/lib/operon-portal";
@@ -28,7 +29,7 @@ export default function EditalFichaPage() {
   const campos: [string, string | null | undefined][] = e ? [
     [e.oe_fonte?.slug?.toLowerCase() === "fapes" ? "Finalidade" : "Objetivo", e.objetivo],
     ["Recursos", e.recursos], ["Quem pode participar", e.quem_pode],
-    ["Da Instituição de Ensino Superior", e.requisitos_ies], ["Contrapartida", e.contrapartida],
+    ["Da Instituição de Ensino Superior", e.requisitos_ies],
   ] : [];
   return <div className="space-y-6">
     <div className="space-y-6">
@@ -52,6 +53,7 @@ export default function EditalFichaPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-8 items-start">
           <div className="min-w-0 space-y-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{campos.filter(([titulo, valor]) => valor?.trim() || (titulo === "Da Instituição de Ensino Superior" && temRestricaoIes(e))).map(([titulo, valor]) => <Card key={titulo} className={`rounded-xl ${titulo === "Finalidade" || titulo === "Objetivo" || titulo === "Da Instituição de Ensino Superior" ? "sm:col-span-2" : ""}`}><CardHeader><CardTitle className="text-base">{titulo}</CardTitle></CardHeader><CardContent className="space-y-3">{titulo === "Da Instituição de Ensino Superior" && <RestricaoIes e={e} aviso />}<p className="whitespace-pre-line break-words text-sm text-muted-foreground">{valor}</p></CardContent></Card>)}</div>
+            <Card className="rounded-xl"><CardHeader><CardTitle className="text-base">Contrapartida</CardTitle></CardHeader><CardContent><ContrapartidaPublica e={e} /></CardContent></Card>
             <section className="space-y-4" aria-labelledby="datas-titulo"><h2 id="datas-titulo" className="font-heading text-xl font-semibold">Quadro de datas</h2>
               {!e.oe_rodada?.length ? ["em_julgamento", "encerrado", "resultado"].includes(situacaoEdital(e, agora) ?? "") ? <PrazoTexto e={e} /> : <p className="text-sm text-muted-foreground">Prazo ainda não divulgado</p> : <div className="space-y-3">{[...e.oe_rodada].sort((a, b) => a.ordem - b.ordem).map(r => {
                 const abertura = r.abertura ? new Date(r.abertura).getTime() : null;

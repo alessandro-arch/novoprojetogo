@@ -47,7 +47,8 @@ describe("Resumo na ficha pública", () => {
     await open();
     expect(document.body.textContent).toContain(mocks.resumo);
     expect(document.body.textContent).toContain("Objetivo completo\nSegunda linha...");
-    expect(document.body.textContent).toContain("Contrapartida completa...");
+    expect(document.body.textContent).toContain("Consulte as exigências de contrapartida no edital oficial");
+    expect(document.body.textContent).not.toContain("Contrapartida completa...");
   });
   it.each([null, "", " \n "])("não mostra resumo vazio %s", async (resumo) => {
     mocks.resumo = resumo;
