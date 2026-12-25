@@ -69,3 +69,7 @@
 - [ ] Operon curadoria: publicar a correção das superadas. Bloqueio: aguarda autorização de Alessandro.
 
 - [x] Operon contrapartida pública: apresentação compartilhada no catálogo e ficha, dispensa explícita e orientação com link para incompletas; 403 testes passaram, computador/celular conferidos com exemplos e sessão interceptada na prévia. Sem publicação, consulta a rascunhos ou mudanças de dados/schema/permissões.
+
+- [x] Operon curadoria simplificada (tela atual): propostas vigentes e válidas do Hermes carregadas nos campos vazios como sugestão não salva, conteúdo existente preservado com alternativa quando cortado/divergente/inválido, essencial primeiro e detalhes recolhidos, ação única de revisão com exceções e IA só como complemento. Conferido com CNPq 22/2026 e com os 39 rascunhos reais das cinco fontes (cópia de 25/12/2026) em computador, e em celular com o 22/2026 e um rascunho por fonte, com sessão interceptada; sem gravação, IA, schema, permissões ou publicação. Matriz e contrapartida estruturada ficam só para consulta até a fase A.
+- [ ] Operon curadoria simplificada: validação visual pela conta real de curador e publicação. Bloqueio: aguarda autorização de Alessandro; Supabase externo sem sessão autenticada para teste automatizado.
+- [ ] Operon: textos de objetivo, público elegível e contrapartida ainda chegam cortados do Hermes em vários rascunhos (CNPq, FAPES, CONFAP, CAPES) e por isso não são carregados. Bloqueio: depende de nova coleta integral pelo Hermes.

@@ -1,5 +1,5 @@
 import { curadorSimulado } from "@/lib/view-as";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,8 @@ import {
 import { Placeholder } from "@/components/servicedesk/sd-ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { Check, ExternalLink, Download, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Download, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { oe, fmtData, rodadaVigente, SITUACOES, situacaoEdital, semNumero, exigeConfirmacaoSemRodadas, type EditalRow, type Rodada } from "@/pages/editais/CuradoriaPage";
 import { supabase } from "@/integrations/supabase/client";
 import { atualizarEditalNaLista, transicaoCuradoria, type AcaoCuradoria } from "@/lib/operon-curadoria-state";
@@ -28,7 +29,9 @@ import OperonIASugestao from "@/components/operon/OperonIASugestao";
 import OperonIARodadas from "@/components/operon/OperonIARodadas";
 import ValorCuradoria from "@/components/operon/ValorCuradoria";
 import { confirmacaoAoPublicar, type EntradaValor } from "@/lib/operon-valores";
-import { extracoesDaCuradoria, superadaNoJson, textoLegivel } from "@/lib/operon-ficha-propostas";
+import { cortado, extracoesDaCuradoria, ROTULO_STATUS, superadaNoJson, textoLegivel, type EditalFicha, type LinhaFicha, type RodadaFicha } from "@/lib/operon-ficha-propostas";
+import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
+import { urlSegura } from "@/lib/operon-propostas-elegibilidade";
 
 type Campo = "objetivo" | "recursos" | "quem_pode" | "requisitos_ies" | "contrapartida" | "areas";
 const CAMPOS: { key: Campo; label: string }[] = [
@@ -53,7 +56,32 @@ const EVENTOS: Record<string, string> = {
   prazo_de_recurso: "Prazo de recurso",
 };
 
-interface Extracao { id: string; campo: string; valor: string | null; trecho_origem: string | null; confianca: string | null; status: string; created_at: string }
+type Extracao = LinhaFicha;
+const NONE = "__none__";
+const SELECAO: CampoRevisao[] = ["restricao_ies", "abrangencia"];
+const HERMES = Object.fromEntries(CAMPOS_REVISAO.map(c => [c.campo, c.hermes])) as Record<CampoRevisao, string>;
+const ROTULO = Object.fromEntries(CAMPOS_REVISAO.map(c => [c.campo, c.rotulo])) as Record<CampoRevisao, string>;
+type Tela = "pendente" | "revisada" | "editado" | "ficha" | "vazio";
+const ROTULO_TELA: Record<Tela, string> = {
+  pendente: "Sugestão do Hermes, não revisada", revisada: "Sugestão revisada, ainda não salva", editado: "Alterado nesta revisão",
+  ficha: "Conteúdo já na ficha", vazio: "Em branco",
+};
+const Alerta = ({ children }: { children: React.ReactNode }) => (
+  <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning-light p-2 text-sm text-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" /><span className="min-w-0 break-words">{children}</span></p>
+);
+/** Seção opcional: abre sozinha quando há pendência crítica. */
+function Recolhivel({ titulo, selo, critico, children }: { titulo: string; selo: string; critico: boolean; children: React.ReactNode }) {
+  const [aberto, setAberto] = useState(critico);
+  useEffect(() => { if (critico) setAberto(true); }, [critico]);
+  return (
+    <details open={aberto} onToggle={(e) => setAberto(e.currentTarget.open)} className="rounded-xl border border-border">
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 p-3 text-sm font-medium text-foreground">
+        {titulo}<Badge variant={critico ? "destructive" : "outline"}>{critico ? "Exige revisão" : selo}</Badge>
+      </summary>
+      <div className="space-y-3 p-3 pt-0">{children}</div>
+    </details>
+  );
+}
 
 const useLista = <T,>(key: string, id: string, table: string, order: string, asc: boolean, extra?: (q: any) => any) =>
   useQuery({
@@ -100,7 +128,16 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
     queryKey: ["oe-ia-curador", user?.id], enabled: Boolean(user), retry: false,
     queryFn: async () => { const sim = curadorSimulado(); if (sim !== null) return sim; const { data, error } = await supabase.rpc("oe_is_curador"); if (error) throw error; return data === true; },
   });
-  const assinatura = JSON.stringify({ form, restricaoIes, abrangencia, resumo });
+  // Sugestões do Hermes carregadas em tela: enquanto não revisadas, não contam como alteração e não entram em nenhum salvamento.
+  const [sugeridos, setSugeridos] = useState<Partial<Record<CampoRevisao, string>>>({});
+  const [marcados, setMarcados] = useState<CampoRevisao[]>([]);
+  const [revisados, setRevisados] = useState<CampoRevisao[]>([]);
+  const ler = (c: CampoRevisao) => c === "resumo_tldr" ? resumo : c === "restricao_ies" ? restricaoIes : c === "abrangencia" ? abrangencia : form[c];
+  const original = (c: CampoRevisao) => SELECAO.includes(c) ? (estado[c] ?? NONE) : (estado[c] ?? "");
+  const semValor = (v: string) => !v.trim() || v === NONE;
+  const pendente = (c: CampoRevisao) => sugeridos[c] !== undefined && !revisados.includes(c) && ler(c) === sugeridos[c];
+  const efetivo = (c: CampoRevisao) => pendente(c) ? original(c) : ler(c);
+  const assinatura = JSON.stringify([CAMPOS_REVISAO.map(c => efetivo(c.campo)), form.areas]);
   const [salvo, setSalvo] = useState(assinatura);
   const sugestoesPendentes = Object.keys(sugestoes).length > 0;
   const [valorDirty, setValorDirty] = useState(false);
@@ -123,6 +160,9 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
       for (const [key, suggestion] of Object.entries(result.propostas)) {
         const campo = key as CampoIA;
         if (typeof suggestion.valor !== "string" || campo === "rodadas" || campo === "valor_total_reais" || campo === "valor_tipo") continue;
+        // A IA só complementa: sem "sobrescrever", o que já foi carregado ou editado nesta tela é preservado.
+        const c = campo as CampoRevisao;
+        if (!sobrescrever && !semValor(ler(c)) && ler(c) !== original(c)) { delete result.propostas[campo]; continue; }
         anteriores[campo] = campo === "resumo_tldr" ? resumo : campo === "restricao_ies" ? restricaoIes : campo === "abrangencia" ? abrangencia : form[campo];
         escreverCampoIA(campo, suggestion.valor);
       }
@@ -156,22 +196,59 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
   const docsQ = useLista<any>("oe-docs", edital.id, "oe_documento", "publicado_em", false);
   const evQ = useLista<any>("oe-eventos", edital.id, "oe_evento", "ocorrido_em", false);
   const extQ = useLista<Extracao>("oe-extracoes", edital.id, "oe_extracao", "created_at", false,
-    (q) => q.in("campo", CAMPOS.map((c) => c.key)));
+    (q) => q.in("campo", CAMPOS_LIDOS));
+  const revisao = useMemo(
+    () => revisaoDaCuradoria(estado as unknown as EditalFicha, (rodadasQ.data ?? []) as unknown as RodadaFicha[], extQ.data ?? []),
+    [estado, rodadasQ.data, extQ.data]);
+  // Ao abrir: propostas vigentes e válidas entram só nos campos vazios, como sugestão. Nada é gravado, aprovado ou publicado.
+  const carregou = useRef(false);
+  useEffect(() => {
+    if (carregou.current || !extQ.data) return;
+    carregou.current = true;
+    const novos: Partial<Record<CampoRevisao, string>> = {};
+    for (const { campo } of CAMPOS_REVISAO) {
+      const it = revisao.itens[campo];
+      if (it.situacao === "sugestao" && it.valorProposto && semValor(ler(campo))) { novos[campo] = it.valorProposto; escreverCampoIA(campo, it.valorProposto); }
+    }
+    if (Object.keys(novos).length) { setSugeridos(novos); setMarcados(Object.keys(novos) as CampoRevisao[]); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extQ.data]);
+  const pendentes = CAMPOS_REVISAO.map(c => c.campo).filter(pendente);
+  const selecionadas = pendentes.filter(c => marcados.includes(c));
+  const revisarSelecionadas = () => {
+    setRevisados(atual => [...new Set([...atual, ...selecionadas])]);
+    setMarcados([]);
+    toast({ title: `${selecionadas.length} ${selecionadas.length === 1 ? "sugestão revisada" : "sugestões revisadas"} nesta tela`, description: "Ainda não foram salvas nem publicadas. Use os botões no fim da ficha para gravar." });
+  };
+  const dispensar = (c: CampoRevisao) => {
+    escreverCampoIA(c, SELECAO.includes(c) ? (original(c) === NONE ? "" : original(c)) : original(c));
+    setSugeridos(atual => { const n = { ...atual }; delete n[c]; return n; });
+    setMarcados(atual => atual.filter(x => x !== c));
+  };
+  const tela = (c: CampoRevisao): Tela => pendente(c) ? "pendente" : sugeridos[c] !== undefined && ler(c) === sugeridos[c] ? "revisada"
+    : ler(c) !== original(c) ? "editado" : semValor(ler(c)) ? "vazio" : "ficha";
+  const critico = (c: CampoRevisao) => ler(c) === original(c) && revisao.itens[c].critico;
+  const papeisCriticos = revisao.papeis.filter(p => p.restritivo || p.bloqueios.length > 0);
+  const criticos = [
+    ...CAMPOS_REVISAO.filter(c => critico(c.campo)).map(c => `${c.rotulo}: ${revisao.itens[c.campo].alertas[0]}`),
+    ...revisao.prazos.filter(p => p.situacao === "diverge" || p.situacao === "nao_registrado").map(p => `${p.rotulo}: ${p.situacao === "diverge" ? `a proposta (${p.exibicao}) diverge da data registrada (${p.registrado}).` : `proposta de ${p.exibicao} ainda não registrada na ficha.`}`),
+    ...(papeisCriticos.length ? [`Participantes por papel: ${papeisCriticos.length} ${papeisCriticos.length === 1 ? "classificação exige" : "classificações exigem"} análise.`] : []),
+  ];
 
   // Proposta corrente por campo: superadas e rejeitadas ficam só no histórico, e JSON nunca chega à ficha.
   const extPorCampo = extracoesDaCuradoria(extQ.data ?? []);
 
   const norm = (s: string | null | undefined) => (s ?? "").trim();
   const payloadCampos = (agora = new Date().toISOString()) => ({
-    resumo_tldr: norm(resumo) || null,
-    ...(norm(resumo) !== resumoSalvo ? { resumo_tldr_atualizado_em: agora } : {}),
-    objetivo: norm(form.objetivo) || null,
-    recursos: norm(form.recursos) || null,
-    quem_pode: norm(form.quem_pode) || null,
-    requisitos_ies: norm(form.requisitos_ies) || null,
-    restricao_ies: restricaoIes === "__none__" ? null : restricaoIes,
-    abrangencia: abrangencia === "__none__" ? null : abrangencia,
-    contrapartida: norm(form.contrapartida) || null,
+    resumo_tldr: norm(efetivo("resumo_tldr")) || null,
+    ...(norm(efetivo("resumo_tldr")) !== resumoSalvo ? { resumo_tldr_atualizado_em: agora } : {}),
+    objetivo: norm(efetivo("objetivo")) || null,
+    recursos: norm(efetivo("recursos")) || null,
+    quem_pode: norm(efetivo("quem_pode")) || null,
+    requisitos_ies: norm(efetivo("requisitos_ies")) || null,
+    restricao_ies: efetivo("restricao_ies") === NONE ? null : efetivo("restricao_ies"),
+    abrangencia: efetivo("abrangencia") === NONE ? null : efetivo("abrangencia"),
+    contrapartida: norm(efetivo("contrapartida")) || null,
     areas: form.areas.split(",").map((s) => s.trim()).filter(Boolean),
   });
 
@@ -202,10 +279,11 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
       if (acao === "publicar" || acao === "salvar_publicado") {
         for (const x of extQ.data ?? []) {
           // Histórico superado e conteúdo ilegível não são revisados como proposta corrente.
-          if (superadaNoJson(x) || textoLegivel(x.valor) === null) continue;
+          // Só os campos textuais de sempre: propostas estruturadas não têm decisão gravada antes das proteções da fase A.
+          if (!CAMPOS.some(c => c.key === x.campo) || superadaNoJson(x) || textoLegivel(x.valor) === null) continue;
           const final = x.campo === "areas"
             ? form.areas.split(",").map((s) => s.trim()).filter(Boolean).join(",")
-            : norm(form[x.campo as Campo]);
+            : norm(efetivo(x.campo as CampoRevisao));
           const extraido = x.campo === "areas"
             ? (x.valor ?? "").split(",").map((s) => s.trim()).filter(Boolean).join(",")
             : norm(textoLegivel(x.valor));
@@ -251,6 +329,96 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
   const vig = rodadaVigente(rodadasQ.data ?? []);
   const agora = Date.now();
 
+  const idDe = (c: CampoRevisao) => c === "resumo_tldr" ? "resumo-tldr" : c === "restricao_ies" ? "restricao-ies" : c === "abrangencia" ? "abrangencia" : `campo-${c}`;
+  const rotuloDe = (c: CampoRevisao) => c === "objetivo" && edital.oe_fonte?.slug === "fapes" ? "Finalidade" : ROTULO[c];
+  // Moldura comum: situação do campo, exceções da revisão, alertas, alternativa válida e, recolhidos, evidência e histórico.
+  const moldura = (c: CampoRevisao, controle: React.ReactNode) => {
+    const it = revisao.itens[c], t = tela(c), intacto = ler(c) === original(c), textual = !SELECAO.includes(c);
+    const hist = extPorCampo[HERMES[c]]?.historico ?? [];
+    const doc = it.linha ? (docsQ.data ?? []).find((d) => d.id === it.linha?.documento_id) : null;
+    const url = urlSegura(doc?.url) ?? urlSegura(it.linha?.url_origem);
+    return (
+      <div key={c} data-campo={c} data-situacao={t} className={`space-y-2 rounded-xl border p-3 ${t === "pendente" ? "border-primary/40 bg-primary/5" : "border-border"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor={idDe(c)}>{rotuloDe(c)}</Label>
+          <Badge variant={t === "pendente" ? "default" : t === "ficha" ? "secondary" : "outline"}>{ROTULO_TELA[t]}</Badge>
+        </div>
+        {controle}
+        {t === "pendente" && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex min-h-11 items-center gap-2">
+              <Checkbox id={`incluir-${c}`} checked={marcados.includes(c)} onCheckedChange={(v) => setMarcados(atual => v === true ? [...new Set([...atual, c])] : atual.filter(x => x !== c))} />
+              <Label htmlFor={`incluir-${c}`} className="font-normal">Incluir na revisão</Label>
+            </div>
+            <Button type="button" variant="ghost" size="sm" onClick={() => dispensar(c)}>Dispensar sugestão</Button>
+          </div>
+        )}
+        {intacto && it.alertas.map((a) => <Alerta key={a}>{a}</Alerta>)}
+        {textual && !intacto && cortado(ler(c)) && <Alerta>O texto termina com reticências: complete antes de publicar.</Alerta>}
+        {intacto && it.situacao === "alternativa" && it.valorProposto && (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+            <p className="text-xs font-medium text-muted-foreground">Proposta vigente do Hermes</p>
+            <p className="whitespace-pre-wrap break-words text-foreground">{it.exibicaoProposta}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => escreverCampoIA(c, it.valorProposto ?? "")}>Usar valor extraído</Button>
+          </div>
+        )}
+        {intacto && it.textoIncompleto && (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+            <p className="text-xs font-medium text-muted-foreground">Texto incompleto enviado pelo Hermes, não carregado</p>
+            <p className="whitespace-pre-wrap break-words text-muted-foreground">{it.textoIncompleto}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => escreverCampoIA(c, it.textoIncompleto ?? "")}>Copiar para completar manualmente</Button>
+          </div>
+        )}
+        <OperonIASugestao sugestao={sugestoes[c]} aceitar={() => concluirSugestao(c)} descartar={() => concluirSugestao(c, true)} disabled={busy} />
+        {extQ.isLoading ? <Skeleton className="h-6 w-40" /> : (it.linha || hist.length > 0) && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-2 font-medium">Evidência e histórico{hist.length > 0 ? ` (${hist.length})` : ""}</summary>
+            <div className="space-y-3">
+              {it.linha && (
+                <div className="space-y-1">
+                  <p className="font-medium">Proposta do Hermes, {(ROTULO_STATUS[it.linha.status] ?? it.linha.status).toLowerCase()}{it.linha.confianca && CONF[it.linha.confianca] ? `, ${CONF[it.linha.confianca].label.toLowerCase()}` : ""}</p>
+                  {it.exibicaoProposta && it.exibicaoProposta !== ler(c) && <p className="whitespace-pre-wrap break-words">{it.exibicaoProposta}</p>}
+                  {it.evidencia ? <p className="italic border-l-2 border-border pl-2 whitespace-pre-wrap break-words">"{it.evidencia}"</p> : <p>Sem trecho de origem. Confira o documento oficial.</p>}
+                  <p>{it.linha.pagina ? `Página ${it.linha.pagina}` : "Página não informada"}{doc?.rotulo ? `, ${doc.rotulo}` : ""}</p>
+                  {url && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 break-all">Abrir o documento oficial <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /></a>}
+                </div>
+              )}
+              {hist.length > 0 && (
+                <div>
+                  <p className="font-medium">Histórico</p>
+                  <ul className="mt-1 space-y-2">
+                    {hist.map((h) => (
+                      <li key={h.linha.id} className="border-l-2 border-border pl-2 space-y-0.5">
+                        <p className="font-medium">{h.motivo} · {fmtData(h.linha.created_at)}</p>
+                        <p className="whitespace-pre-wrap break-words">{h.texto || "Conteúdo sem texto legível."}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2">Registros de histórico servem só para consulta e não podem ser aplicados à ficha.</p>
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+      </div>
+    );
+  };
+  const campoTexto = (c: Exclude<CampoRevisao, "restricao_ies" | "abrangencia">) => moldura(c, c === "resumo_tldr" ? (
+    <>
+      <Textarea id="resumo-tldr" rows={4} value={resumo} onChange={(event) => setResumo(event.target.value)} aria-describedby="resumo-tldr-dica resumo-tldr-contador" />
+      <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+        <p id="resumo-tldr-dica">3 a 4 frases, linguagem científica: objeto, público elegível, aporte, prazo, restrição de IES</p>
+        <span id="resumo-tldr-contador" className="tabular-nums">{Array.from(resumo).length} caracteres</span>
+      </div>
+    </>
+  ) : <Textarea id={idDe(c)} rows={4} value={form[c]} onChange={(e) => setForm({ ...form, [c]: e.target.value })} />);
+  const linhaPapel = (p: (typeof revisao.papeis)[number]) => (
+    <li key={p.id} className="space-y-1 border-l-2 border-border pl-2 text-sm">
+      <p className="text-foreground"><span className="font-medium">{p.titulo}</span>: {p.estado}{p.condicao ? `, ${p.condicao}` : ""}</p>
+      {p.bloqueios.map((b) => <p key={b} className="text-xs text-warning-foreground">{b}</p>)}
+    </li>
+  );
+
   return (
     <div className="space-y-4 min-w-0">
       {publicado && !(mut.isPending && mut.variables === "publicar") && (
@@ -259,23 +427,11 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
           <Button asChild variant="outline" size="sm"><a href={`/editais/${edital.id}`} target="_blank" rel="noopener noreferrer">Ver no portal <ExternalLink className="ml-1 h-4 w-4" /></a></Button>
         </div>
       )}
-      {curadorQ.data === true && <div className="space-y-3 border-b border-border pb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" disabled={busy || sugestoesPendentes} onClick={() => iaMut.mutate()}>
-            {iaMut.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{iaMut.isPending ? "Gerando sugestões…" : "Gerar com IA"}
-          </Button>
-          <div className="flex items-center gap-2"><Switch id="ia-sobrescrever" checked={sobrescrever} onCheckedChange={setSobrescrever} disabled={busy || sugestoesPendentes} /><Label htmlFor="ia-sobrescrever">Sobrescrever campos já preenchidos</Label></div>
-          {iaMut.data?.free_model_daily_requests && <span className="text-xs text-muted-foreground tabular-nums">{iaMut.data.free_model_daily_requests.remaining} requisições gratuitas restantes</span>}
-        </div>
-        <p className="text-xs text-muted-foreground">Conteúdo gerado por IA, confira com o edital</p>
-        {iaMut.data && <p className="text-xs text-muted-foreground break-all">Modelo utilizado: {iaMut.data.modelo}</p>}
-        {sugestoesPendentes && <p className="text-sm text-primary">Aceite ou descarte cada sugestão antes de salvar. As datas exigem confirmação própria.</p>}
-      </div>}
       <Card className="rounded-xl">
         <CardContent className="py-5 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <FonteBadge slug={edital.oe_fonte?.slug} nome={edital.oe_fonte?.nome} />
-            <AbrangenciaBadge abrangencia={abrangencia === "__none__" ? null : abrangencia} curadoria />
+            <AbrangenciaBadge abrangencia={efetivo("abrangencia") === NONE ? null : efetivo("abrangencia")} curadoria />
             {semNumero(edital.numero) ? <Badge variant="outline">Sem número</Badge> : <Badge variant="outline">Nº {edital.numero}</Badge>}
             {edital.categoria && <Badge variant="secondary">{edital.categoria}</Badge>}
             {situacaoEdital(edital) && <Badge variant="secondary">{SITUACOES[situacaoEdital(edital) ?? ""] ?? situacaoEdital(edital)}</Badge>}
@@ -290,64 +446,35 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl">
-        <CardHeader><CardTitle className="text-base">Cartão público</CardTitle></CardHeader>
-        <CardContent className="space-y-5"><fieldset disabled={busy} className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="resumo-tldr">Em resumo (TL;DR)</Label>
-            <Textarea id="resumo-tldr" rows={4} value={resumo} onChange={(event) => setResumo(event.target.value)} aria-describedby="resumo-tldr-dica resumo-tldr-contador" />
-            <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-              <p id="resumo-tldr-dica">3 a 4 frases, linguagem científica: objeto, público elegível, aporte, prazo, restrição de IES</p>
-              <span id="resumo-tldr-contador" className="tabular-nums">{Array.from(resumo).length} caracteres</span>
+      {(Object.keys(sugeridos).length > 0 || criticos.length > 0) && (
+        <section aria-label="Propostas do Hermes" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          {Object.keys(sugeridos).length > 0 && (
+            <p role="status" className="text-sm text-foreground">
+              {Object.keys(sugeridos).length === 1 ? "1 proposta vigente do Hermes foi carregada em campo vazio" : `${Object.keys(sugeridos).length} propostas vigentes do Hermes foram carregadas nos campos vazios`}: {(Object.keys(sugeridos) as CampoRevisao[]).map(rotuloDe).join(", ")}. Nada foi salvo, aprovado ou publicado.
+            </p>
+          )}
+          {pendentes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" disabled={busy || selecionadas.length === 0} onClick={revisarSelecionadas}><Check className="mr-2 h-4 w-4" />Revisar sugestões selecionadas ({selecionadas.length})</Button>
+              <p className="text-xs text-muted-foreground">Para tratar uma exceção, desmarque, edite ou dispense a sugestão no próprio campo.</p>
             </div>
-            <OperonIASugestao sugestao={sugestoes.resumo_tldr} aceitar={() => concluirSugestao("resumo_tldr")} descartar={() => concluirSugestao("resumo_tldr", true)} disabled={busy} />
-          </div>
+          )}
+          {criticos.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground">Pontos que exigem revisão humana</p>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">{criticos.map((t) => <li key={t} className="break-words">{t}</li>)}</ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      <Card className="rounded-xl">
+        <CardHeader><CardTitle className="text-base">Dados essenciais</CardTitle></CardHeader>
+        <CardContent><fieldset disabled={busy} className="space-y-4">
           {extQ.isError && <p className="text-xs text-destructive">Não foi possível carregar os valores extraídos.</p>}
-          {CAMPOS.filter(({ key }) => key !== "areas").map(({ key, label }) => {
-            const x = extPorCampo[key];
-            return (
-              <div key={key} className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>{key === "objetivo" && edital.oe_fonte?.slug === "fapes" ? "Finalidade" : label}</Label>
-                  <Textarea rows={4} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-                  {key !== "areas" && <OperonIASugestao sugestao={sugestoes[key]} aceitar={() => concluirSugestao(key)} descartar={() => concluirSugestao(key, true)} disabled={busy} />}
-                </div>
-                <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2 text-sm text-muted-foreground">
-                  {extQ.isLoading ? <Skeleton className="h-16 w-full" /> : !x ? <p>Sem valor extraído.</p> : (
-                    <>
-                      {x.corrente ? <>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium">Valor extraído</span>
-                          {x.corrente.confianca && CONF[x.corrente.confianca] && <Badge variant={CONF[x.corrente.confianca].variant}>{CONF[x.corrente.confianca].label}</Badge>}
-                        </div>
-                        {x.texto && <p className="whitespace-pre-wrap break-words">{x.texto}</p>}
-                        {x.motivo && <p className="text-xs text-destructive">{x.motivo}</p>}
-                        {x.trecho && <p className="text-xs italic border-l-2 border-border pl-2 whitespace-pre-wrap break-words">"{x.trecho}"</p>}
-                        <Button type="button" variant="outline" size="sm" disabled={!x.aplicavel}
-                          onClick={() => { if (x.aplicavel) setForm({ ...form, [key]: x.texto }); }}>Usar valor extraído</Button>
-                      </> : <p>{x.motivo}</p>}
-                      {x.historico.length > 0 && (
-                        <details className="text-xs">
-                          <summary className="cursor-pointer py-2 font-medium">Histórico ({x.historico.length})</summary>
-                          <ul className="mt-1 space-y-2">
-                            {x.historico.map((h) => (
-                              <li key={h.linha.id} className="border-l-2 border-border pl-2 space-y-0.5">
-                                <p className="font-medium">{h.motivo} · {fmtData(h.linha.created_at)}</p>
-                                <p className="whitespace-pre-wrap break-words">{h.texto || "Conteúdo sem texto legível."}</p>
-                              </li>
-                            ))}
-                          </ul>
-                          <p className="mt-2">Registros de histórico servem só para consulta e não podem ser aplicados à ficha.</p>
-                        </details>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          <div className="space-y-1">
-            <Label htmlFor="restricao-ies">Restrição para IES</Label>
+          {campoTexto("resumo_tldr")}
+          {campoTexto("quem_pode")}
+          {moldura("restricao_ies", (
             <Select value={restricaoIes} onValueChange={setRestricaoIes}>
               <SelectTrigger id="restricao-ies"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -359,10 +486,24 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
                 <SelectItem value="nao_informado">Edital não trata do tema</SelectItem>
               </SelectContent>
             </Select>
-            <OperonIASugestao sugestao={sugestoes.restricao_ies} aceitar={() => concluirSugestao("restricao_ies")} descartar={() => concluirSugestao("restricao_ies", true)} disabled={busy} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="abrangencia">Abrangência</Label>
+          ))}
+          {revisao.papeis.length > 0 && (
+            <div data-bloco="papeis" className="space-y-2 rounded-xl border border-border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">Participantes por papel</p>
+                <Badge variant="outline">Propostas do Hermes, somente consulta</Badge>
+              </div>
+              {papeisCriticos.length > 0 && <ul className="space-y-2">{papeisCriticos.map(linhaPapel)}</ul>}
+              {revisao.papeis.length > papeisCriticos.length && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer py-2 text-xs font-medium text-muted-foreground">Demais classificações ({revisao.papeis.length - papeisCriticos.length})</summary>
+                  <ul className="space-y-2">{revisao.papeis.filter(p => !papeisCriticos.includes(p)).map(linhaPapel)}</ul>
+                </details>
+              )}
+              <p className="text-xs text-muted-foreground">A aprovação individual de cada classificação ainda não está habilitada nesta tela. Nada aqui é gravado.</p>
+            </div>
+          )}
+          {moldura("abrangencia", (
             <Select value={abrangencia} onValueChange={setAbrangencia}>
               <SelectTrigger id="abrangencia"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -370,20 +511,29 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
                 <SelectItem value="__none__">A definir</SelectItem>
               </SelectContent>
             </Select>
-            <OperonIASugestao sugestao={sugestoes.abrangencia} aceitar={() => concluirSugestao("abrangencia")} descartar={() => concluirSugestao("abrangencia", true)} disabled={busy} />
-          </div>
+          ))}
+          {campoTexto("recursos")}
         </fieldset></CardContent>
       </Card>
 
-      <ValorCuradoria edital={estado} onDirtyChange={setValorDirty} onEntradaChange={setEntradaValor}
-        sugestaoValor={sugestoes.valor_total_reais} sugestaoTipo={sugestoes.valor_tipo}
-        concluirSugestoes={() => setSugestoes(c => { const n = { ...c }; delete n.valor_total_reais; delete n.valor_tipo; return n; })} />
-
-      {sugestoes.rodadas && <OperonIARodadas editalId={edital.id} sugestao={sugestoes.rodadas} sobrescrever={iaSobrescrever} concluir={() => concluirSugestao("rodadas")} onPending={acompanharRodadas} />}
-
       <Card className="rounded-xl">
-        <CardHeader><CardTitle className="text-base">Datas das rodadas</CardTitle></CardHeader>
-        <CardContent>
+        <CardHeader><CardTitle className="text-base">Prazo e datas das rodadas</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          {revisao.prazos.length > 0 && (
+            <ul data-bloco="prazos" className="space-y-2">
+              {revisao.prazos.map((p) => (
+                <li key={p.id} className={`space-y-1 rounded-xl border p-3 text-sm ${p.situacao === "diverge" || p.situacao === "nao_registrado" ? "border-warning/40 bg-warning-light" : "border-border"}`}>
+                  <p className="text-foreground"><span className="font-medium">{p.rotulo}, proposta do Hermes:</span> {p.exibicao}</p>
+                  <p className="text-xs text-muted-foreground">{
+                    p.situacao === "confere" ? `Confere com a data já registrada na ficha (${p.registrado}).`
+                    : p.situacao === "diverge" ? `Diverge da data registrada na ficha (${p.registrado}). Confira o documento antes de decidir.`
+                    : p.situacao === "nao_registrado" ? "Ainda não registrada na ficha. As datas das rodadas só são gravadas com confirmação específica."
+                    : "Informação de apoio para conferir a rodada."}</p>
+                  {p.evidencia && <p className="text-xs italic text-muted-foreground border-l-2 border-border pl-2 whitespace-pre-wrap break-words">"{p.evidencia}"</p>}
+                </li>
+              ))}
+            </ul>
+          )}
           <Bloco q={rodadasQ} vazio="Datas ainda não extraídas">
             <div className="space-y-2">
               {(rodadasQ.data ?? []).map((r) => {
@@ -405,6 +555,52 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
           </Bloco>
         </CardContent>
       </Card>
+
+      {sugestoes.rodadas && <OperonIARodadas editalId={edital.id} sugestao={sugestoes.rodadas} sobrescrever={iaSobrescrever} concluir={() => concluirSugestao("rodadas")} onPending={acompanharRodadas} />}
+
+      <ValorCuradoria edital={estado} onDirtyChange={setValorDirty} onEntradaChange={setEntradaValor}
+        sugestaoValor={sugestoes.valor_total_reais} sugestaoTipo={sugestoes.valor_tipo}
+        concluirSugestoes={() => setSugestoes(c => { const n = { ...c }; delete n.valor_total_reais; delete n.valor_tipo; return n; })} />
+
+      <Card className="rounded-xl">
+        <CardHeader><CardTitle className="text-base">Detalhes complementares</CardTitle></CardHeader>
+        <CardContent><fieldset disabled={busy} className="space-y-3">
+          {(["objetivo", "requisitos_ies", "contrapartida"] as const).map((c) => (
+            <Recolhivel key={c} titulo={rotuloDe(c)} selo={ROTULO_TELA[tela(c)]} critico={critico(c)}>
+              {campoTexto(c)}
+              {c === "contrapartida" && revisao.contrapartidas.map((k) => (
+                <div key={k.id} data-bloco="contrapartida-estruturada" className="space-y-1 rounded-xl border border-border p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium text-foreground">Contrapartida estruturada</p>
+                    <Badge variant="outline">Proposta do Hermes, somente consulta</Badge>
+                  </div>
+                  <p className="text-foreground">Exigência: {k.exigencia}{k.modalidade ? `, modalidade ${k.modalidade}` : ""}</p>
+                  {k.lacuna && <p className="text-xs text-warning-foreground break-words">{k.lacuna}</p>}
+                  {k.evidencia && <p className="text-xs italic text-muted-foreground border-l-2 border-border pl-2 whitespace-pre-wrap break-words">"{k.evidencia}"</p>}
+                  <p className="text-xs text-muted-foreground">Informação desconhecida não equivale a dispensa. A revisão estruturada ainda não está habilitada nesta tela.</p>
+                </div>
+              ))}
+            </Recolhivel>
+          ))}
+        </fieldset></CardContent>
+      </Card>
+
+      {curadorQ.data === true && <Card className="rounded-xl">
+        <CardHeader><CardTitle className="text-base">Complementar com IA (opcional)</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">Use apenas para completar o que o Hermes não extraiu ou para pedir nova análise. O que já está carregado ou editado nesta tela é preservado.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" disabled={busy || sugestoesPendentes} onClick={() => iaMut.mutate()}>
+              {iaMut.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{iaMut.isPending ? "Gerando sugestões…" : "Gerar com IA"}
+            </Button>
+            <div className="flex items-center gap-2"><Switch id="ia-sobrescrever" checked={sobrescrever} onCheckedChange={setSobrescrever} disabled={busy || sugestoesPendentes} /><Label htmlFor="ia-sobrescrever">Sobrescrever campos já preenchidos</Label></div>
+            {iaMut.data?.free_model_daily_requests && <span className="text-xs text-muted-foreground tabular-nums">{iaMut.data.free_model_daily_requests.remaining} requisições gratuitas restantes</span>}
+          </div>
+          <p className="text-xs text-muted-foreground">Conteúdo gerado por IA, confira com o edital</p>
+          {iaMut.data && <p className="text-xs text-muted-foreground break-all">Modelo utilizado: {iaMut.data.modelo}</p>}
+          {sugestoesPendentes && <p className="text-sm text-primary">Aceite ou descarte cada sugestão antes de salvar. As datas exigem confirmação própria.</p>}
+        </CardContent>
+      </Card>}
 
       <Card className="rounded-xl">
         <CardHeader><CardTitle className="text-base">Documentos</CardTitle></CardHeader>
@@ -463,6 +659,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
 
       <div className="flex flex-wrap gap-2 sticky bottom-0 bg-background py-3">
         {dirty && <span className="w-full text-sm text-warning-foreground" role="status">Alterações não salvas</span>}
+        {pendentes.length > 0 && <span className="w-full text-sm text-muted-foreground" role="status">{pendentes.length === 1 ? "1 sugestão do Hermes ainda não revisada fica fora do salvamento." : `${pendentes.length} sugestões do Hermes ainda não revisadas ficam fora do salvamento.`}</span>}
         <Button variant={publicado && !dirty ? "outline" : "default"} disabled={busy || sugestoesPendentes || (publicado ? !dirty : rodadasQ.isLoading || rodadasQ.isError)} onClick={() => {
           if (publicado) { mut.mutate("salvar_publicado"); return; }
           if (exigeConfirmacaoSemRodadas(edital.situacao, rodadasQ.data ?? [])) setConfirmarPublicacao(true);

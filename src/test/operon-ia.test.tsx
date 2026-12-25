@@ -31,7 +31,7 @@ describe("IA de curadoria: confirmação", () => {
     await open(<EditalCuradoriaDetail edital={edital} />);
     await wait(() => expect(document.body.textContent).toContain("Gerar com IA"));
     await click("Gerar com IA");
-    await wait(() => expect(document.querySelectorAll("textarea")[1].value).toBe("Proposta científica."));
+    await wait(() => expect((document.getElementById("campo-objetivo") as HTMLTextAreaElement).value).toBe("Proposta científica."));
     expect(mocks.update).not.toHaveBeenCalled(); expect(mocks.roundsWrite).not.toHaveBeenCalled();
     await click("Salvar como em revisão"); expect(mocks.update).not.toHaveBeenCalled();
     await click("Aceitar"); expect(mocks.update).not.toHaveBeenCalled();
@@ -40,8 +40,8 @@ describe("IA de curadoria: confirmação", () => {
   });
   it("descartar sugestão restaura o campo anterior sem gravar", async () => {
     await open(<EditalCuradoriaDetail edital={edital} />); await wait(() => expect(document.body.textContent).toContain("Gerar com IA"));
-    await click("Gerar com IA"); await wait(() => expect(document.querySelectorAll("textarea")[1].value).toBe("Proposta científica."));
-    await click("Descartar"); expect(document.querySelectorAll("textarea")[1].value).toBe("Original."); expect(mocks.update).not.toHaveBeenCalled();
+    await click("Gerar com IA"); await wait(() => expect((document.getElementById("campo-objetivo") as HTMLTextAreaElement).value).toBe("Proposta científica."));
+    await click("Descartar"); expect((document.getElementById("campo-objetivo") as HTMLTextAreaElement).value).toBe("Original."); expect(mocks.update).not.toHaveBeenCalled();
   });
   it("não curador não pode gerar", async () => {
     mocks.rpc.mockResolvedValue({ data: false, error: null }); await open(<EditalCuradoriaDetail edital={edital} />);
