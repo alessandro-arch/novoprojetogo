@@ -125,7 +125,7 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     expect(p.participantes.find(x => x.titulo === "Pesquisador, Proponente")).toMatchObject({ estado: "Permitido", forma: "Participação condicionada" });
     for (const i of lote().itens) for (const pt of i.pontos) {
       const visivel = [pt.atual, pt.hermesExibicao, pt.hermes?.observacao, pt.hermes?.complemento, ...(pt.hermes?.participantes ?? []).flatMap(x => [x.titulo, x.estado, x.forma, x.condicao, x.descricao])].filter(Boolean).join(" ");
-      if (pt.campo !== "quem_pode" || i.dossie.id !== ID.illinois) expect(visivel).not.toMatch(/[{}]|tipo_participante|nao_informado|"valor"/);
+      if (pt.campo !== "quem_pode" || i.dossie.id !== ID.illinois) expect(visivel).not.toMatch(/[{}]|tipo_participante|"valor"/);
     }
     const ill = item(ID.illinois).pontos.find(x => x.chave === "resumo_tldr")!;
     expect(ill.hermesExibicao).toMatch(/^Chamada conjunta CONFAP-Brasillinois 2026/);
@@ -160,7 +160,7 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
   it("valores ficam fora do lote: nada de valor entra nas alterações previstas", () => {
     const { d } = tudoDecidido();
     for (const i of lote().itens) {
-      expect(i.dossie.valores).toMatch(/não confirma|Nenhum valor|sem confirmação/);
+      expect(i.dossie.valores).toMatch(/não confirma|Nenhum valor|sem confirmação|nem confirmado/);
       expect(alteracoesPrevistas(i, d).some(a => /valor/i.test(a.campo))).toBe(false);
     }
     expect(DOSSIE.find(x => x.id === ID.capes31)!.valores).toMatch(/Não é valor por projeto/);

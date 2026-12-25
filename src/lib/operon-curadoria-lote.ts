@@ -112,6 +112,8 @@ export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = 
     // A proposta estruturada ainda exige revisão dos papéis; nem a ficha anterior nem o texto sugerido autorizam marcar sua revisão.
     if (c === "quem_pode" && qpEstruturada) continue;
     const it = r.itens[c], final = limpo(campos[c] ?? substituicoes[c] ?? it.atual), extraido = limpo(it.linha ? textoLegivel(it.linha.valor) : null);
+    // Texto de proposta estruturada ainda não conferido: publicar a ficha não marca essa proposta como revisada.
+    if (it.alertas.some(a => /Proposta estruturada por participante/.test(a))) continue;
     if (it.linha && it.linha.status === "pendente" && final && extraido) marcar.push({ id: it.linha.id, campo: c, status: final === extraido ? "aprovado" : "editado" });
   }
 
