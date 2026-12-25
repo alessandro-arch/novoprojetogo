@@ -27,7 +27,7 @@ import { acompanhamentoConfirmado } from "@/lib/operon-curadoria-state";
 // Tabelas oe_* ainda não estão nos tipos gerados: cast pontual.
 export const oe = supabase as any;
 
-export interface Rodada extends Partial<Pick<Tables<"oe_rodada">, "resultado_em">> { id?: string; ordem: number; abertura: string | null; prazo_fim: string | null; texto_original?: string | null }
+export interface Rodada extends Partial<Pick<Tables<"oe_rodada">, "resultado_em">> { id?: string; ordem: number; abertura: string | null; prazo_fim: string | null; texto_original?: string | null; observacao?: string | null }
 export interface EditalRow extends Partial<Pick<Tables<"oe_edital">, "resumo_tldr" | "resumo_tldr_atualizado_em" | "publicado_em">> {
   id: string; fonte_id: string; numero: string | null; ano: number | null; titulo: string; categoria: string | null;
   situacao: string | null; status_curadoria: string; url_oficial: string | null; visto_ultima_vez_em: string | null;

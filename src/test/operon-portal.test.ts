@@ -1,6 +1,8 @@
+import { calcularIndicadores, prazosProximos } from "@/lib/operon-indicadores";
+import { gerarCsv } from "@/lib/operon-chamadas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { oe } from "@/pages/editais/CuradoriaPage";
-import { alterarSeguimento, carregarEventosPublicados, carregarFicha, carregarSeguidor, carregarSeguidos, filtrarPainel, montarLinhaDoTempo, type EditalPublicado, type EventoPublicado, type DocumentoPublicado } from "@/lib/operon-portal";
+import { situacaoPortal, prazoEdital, prazoFormatadoPortal, alterarSeguimento, carregarEventosPublicados, carregarFicha, carregarSeguidor, carregarSeguidos, filtrarPainel, montarLinhaDoTempo, type EditalPublicado, type EventoPublicado, type DocumentoPublicado } from "@/lib/operon-portal";
 
 const agora = new Date("2026-10-22T12:00:00Z").getTime();
 const edital: EditalPublicado = {
@@ -53,7 +55,8 @@ describe("Busca e abas do portal", () => {
       { ...edital, id: "privado", status_curadoria: "em_revisao" },
       { ...edital, id: "futuro", situacao: "encerrado", oe_rodada: [{ ordem: 1, abertura: "2026-11-01T12:00:00Z", prazo_fim: "2026-11-30T12:00:00Z" }] },
     ], filtros, agora);
-    expect(abas.abertos.map(e => e.id)).toEqual(["futuro", "edital"]);
+    expect(abas.abertos.map(e => e.id)).toEqual(["edital"]);
+    expect(abas.anunciados.map(e => e.id)).toEqual(["futuro"]);
     expect(abas.em_julgamento.map(e => e.id)).toEqual(["julgamento"]);
     expect(abas.resultados.map(e => e.id)).toEqual(["resultado"]);
   });
@@ -128,5 +131,60 @@ describe("restrição para IES em esclarecimento (contrato v2.1)", () => {
     expect(temRestricaoIes(e)).toBe(false);
     expect(restricaoIesEmEsclarecimento(e)).toBe(true);
     expect(restricaoIesEmEsclarecimento({ restricao_ies: null } as never)).toBe(false);
+  });
+});
+
+describe("Contrato de fase da área pública, regressão 25/12", () => {
+  const now = Date.parse("2026-12-25T18:00:00Z");
+  const fapes = { slug: "fapes", nome: "FAPES", esfera: "estadual" as const, uf: "ES" };
+  const ramp = { ...edital, id: "82fcc872-d1a9-44dd-90d9-7d0e28f3cd83", oe_fonte: fapes, situacao: "em_julgamento", oe_rodada: [
+    { ordem: 1, abertura: "2026-06-22T22:00:00Z", prazo_fim: "2026-09-22T13:00:00Z", resultado_em: "2026-12-14T23:00:00Z" },
+    { ordem: 2, abertura: null, prazo_fim: "2027-02-15T14:00:00Z", resultado_em: "2027-05-14T22:00:00Z" },
+  ]};
+  const tcc = { ...edital, id: "tcc", oe_fonte: fapes, situacao: "em_julgamento", oe_rodada: [
+    { ordem: 2, abertura: "2026-09-02T03:00:00Z", prazo_fim: "2026-10-27T20:59:00Z", resultado_em: "2026-12-22T03:00:00Z" },
+    { ordem: 3, abertura: "2027-02-02T03:00:00Z", prazo_fim: "2027-03-30T20:59:00Z" },
+  ]};
+  it("RAMP: próxima fase restrita fica no acompanhamento e nunca no calendário de novas inscrições", () => {
+    expect(situacaoPortal(ramp, now)).toBe("em_julgamento");
+    expect(prazoEdital(ramp, now)).toBeNull();
+    expect(filtrarPainel([ramp], filtros, now).abertos).toEqual([]);
+    expect(filtrarPainel([ramp], filtros, now).em_julgamento).toEqual([ramp]);
+    expect(montarLinhaDoTempo(ramp, [], [], now).some(m => m.rotulo === "Prazo da fase restrita")).toBe(true);
+  });
+  it("TCC: próxima rodada fica anunciada; abre automaticamente na data correta", () => {
+    expect(situacaoPortal(tcc, now)).toBe("anunciado");
+    expect(prazoEdital(tcc, now)).toBeNull();
+    expect(filtrarPainel([tcc], filtros, now).anunciados).toEqual([tcc]);
+    const abertura = Date.parse("2027-02-02T03:00:00Z");
+    expect(situacaoPortal(tcc, abertura)).toBe("aberto");
+    expect(prazoEdital(tcc, abertura)).toBe("2027-03-30T20:59:00Z");
+  });
+  it("primeira fase do RAMP e segunda fase de outra oportunidade não são indiscriminadamente bloqueadas", () => {
+    expect(situacaoPortal(ramp, Date.parse("2026-08-01T00:00:00Z"))).toBe("aberto");
+    expect(situacaoPortal({ ...ramp, id: "outro-processo" }, now)).toBe("aberto");
+    expect(situacaoPortal({ ...ramp, oe_fonte: { ...fapes, slug: "outra" } }, now)).toBe("aberto");
+  });
+  it("SBEP em rascunho não vaza; se publicado, fase completa não é inscrição aberta", () => {
+    const sbep = { ...ramp, id: "c41e73df-84ce-4822-a506-94e38f696879", situacao: "aberto", status_curadoria: "rascunho", oe_rodada: [{ ordem: 1, abertura: null, prazo_fim: "2027-06-15T02:59:00Z" }] };
+    expect(Object.values(filtrarPainel([sbep], filtros, now)).flat()).toEqual([]);
+    expect(situacaoPortal({ ...sbep, status_curadoria: "publicado" }, now)).toBe("em_julgamento");
+    expect(prazoEdital({ ...sbep, status_curadoria: "publicado" }, now)).toBeNull();
+  });
+  it("mantém CONFAP já decidido em acompanhamento fora das novas inscrições", () => {
+    const acompanhado = { ...ramp, id: "87bb90be-ec43-40f4-a85a-0a94d74d9fdd", oe_fonte: { ...fapes, slug: "confap" } };
+    expect(situacaoPortal(acompanhado, now)).toBe("em_julgamento");
+    expect(prazoEdital(acompanhado, now)).toBeNull();
+  });
+  it("indicadores e CSV não contam RAMP/TCC como inscrição aberta", () => {
+    expect(calcularIndicadores([ramp,tcc], now)).toMatchObject({ abertos: 0, encerram7: 0, emJulgamento: 1 });
+    expect(prazosProximos([ramp,tcc], now)).toEqual([]);
+    expect(gerarCsv([ramp,tcc], now)).toMatch(/Anunciado/);
+  });
+  it("não exibe hora presumida; hora declarada e instante já curados mantêm-se", () => {
+    const r = { ordem: 1, abertura: null, prazo_fim: "2027-02-13T02:59:00Z", observacao: "hora de encerramento NAO declarada na fonte; data do prazo: 12/02/2027 (sem presumir 23h59)" };
+    expect(prazoFormatadoPortal(r)).toBe("12/02/2027 · horário a confirmar");
+    expect(prazoFormatadoPortal({ ...r, observacao: null })).not.toContain("23:59");
+    expect(prazoFormatadoPortal({ ...r, prazo_fim: "2027-04-28T20:00:00Z", observacao: "Retificação: até às 17h, horário de Brasília" })).toContain("17:00");
   });
 });

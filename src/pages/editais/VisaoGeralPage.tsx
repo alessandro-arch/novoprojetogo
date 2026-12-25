@@ -24,7 +24,7 @@ export default function VisaoGeralPage() {
     </div>
     {lista.isError ? <Bloco titulo="Indicadores" erro retry={() => lista.refetch()}>{null}</Bloco> :
       <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4">
-        <KpiCard titulo="Abertos agora" valor={ind?.abertos ?? null} carregando={carregando} icone={DoorOpen} descricao="Inscrições abertas ou com rodada futura" para="/editais/chamadas?aba=abertos" />
+        <KpiCard titulo="Abertos agora" valor={ind?.abertos ?? null} carregando={carregando} icone={DoorOpen} descricao="Inscrições abertas neste momento" para="/editais/chamadas?aba=abertos" />
         <KpiCard titulo="Encerram em 7 dias" valor={ind?.encerram7 ?? null} carregando={carregando} icone={CalendarClock} descricao="Prazo de submissão nesta semana" para="/editais/chamadas?aba=abertos&prazo=7d" />
         <KpiCard titulo="Lançados em 30 dias" valor={ind?.lancados30 ?? null} carregando={carregando} icone={Rocket} descricao="Publicados no último mês" para="/editais/chamadas?aba=abertos&publicados=30d" />
         <KpiCard titulo="Em julgamento" valor={ind?.emJulgamento ?? null} carregando={carregando} icone={Gavel} descricao="Inscrições encerradas, aguardando resultado" para="/editais/chamadas?aba=em_julgamento" />

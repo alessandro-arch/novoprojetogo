@@ -6,14 +6,15 @@ import RestricaoIesIcone from "@/components/operon/RestricaoIesIcone";
 import { SeguirEditalCompacto } from "@/components/operon/SeguirEditalButton";
 import { PrazoTexto } from "@/components/operon/PortalEditalUI";
 import { Badge } from "@/components/ui/badge";
-import { fmtData, situacaoEdital } from "@/pages/editais/CuradoriaPage";
+import { situacaoPortal } from "@/lib/operon-portal";
+import { fmtData } from "@/pages/editais/CuradoriaPage";
 import { numeroEdital, type EditalPublicado } from "@/lib/operon-portal";
 import { ValorCompacto } from "@/components/operon/ValorEdital";
 import { dataPublicacaoInfo, ROTULO_SITUACAO, DICA_DATA_APROXIMADA, type ColunaOrdem, type Ordem } from "@/lib/operon-chamadas";
 
 interface Props { lista: EditalPublicado[]; seguidos: Set<string>; ordem: Ordem; onOrdenar: (c: ColunaOrdem) => void; onAbrir: (e: EditalPublicado) => void }
 
-const Situacao = ({ e }: { e: EditalPublicado }) => <Badge variant="secondary" className="whitespace-nowrap">{ROTULO_SITUACAO[situacaoEdital(e) ?? ""] ?? "A confirmar"}</Badge>;
+const Situacao = ({ e }: { e: EditalPublicado }) => <Badge variant="secondary" className="whitespace-nowrap">{ROTULO_SITUACAO[situacaoPortal(e) ?? ""] ?? "A confirmar"}</Badge>;
 
 function Cabecalho({ coluna, titulo, ordem, onOrdenar, className }: { coluna: ColunaOrdem; titulo: string; ordem: Ordem; onOrdenar: (c: ColunaOrdem) => void; className?: string }) {
   const ativo = ordem.coluna === coluna;

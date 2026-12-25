@@ -1,5 +1,4 @@
-import { situacaoEdital } from "@/pages/editais/CuradoriaPage";
-import { prazoEdital, numeroEdital, temRestricaoIes, type AbaOperon, type EditalPublicado } from "@/lib/operon-portal";
+import { situacaoPortal, rodadaAnunciadaPortal, prazoEdital, numeroEdital, temRestricaoIes, type AbaOperon, type EditalPublicado } from "@/lib/operon-portal";
 import { situacaoValor, textoValor, rotuloTipoValor, valorConfirmado, numeroValor, ROTULO_SITUACAO_VALOR } from "@/lib/operon-valores";
 import { ABRANGENCIAS } from "@/components/operon/AbrangenciaBadge";
 
@@ -42,7 +41,7 @@ export function aplicarFiltrosExtras(rows: EditalPublicado[], f: Pick<FiltrosCha
 
 export function ordenarChamadas(rows: EditalPublicado[], ordem: Ordem, agora = Date.now()) {
   const chave = (e: EditalPublicado): number | string | null =>
-    ordem.coluna === "prazo" ? tempo(prazoEdital(e, agora))
+    ordem.coluna === "prazo" ? tempo(prazoEdital(e, agora) ?? rodadaAnunciadaPortal(e, agora)?.abertura)
       : ordem.coluna === "publicacao" ? tempo(dataPublicacao(e))
         : ordem.coluna === "valor" ? valorEdital(e)
         : (e.oe_fonte?.nome ?? e.oe_fonte?.slug ?? null)?.toLocaleLowerCase("pt-BR") ?? null;
@@ -57,7 +56,7 @@ export function ordenarChamadas(rows: EditalPublicado[], ordem: Ordem, agora = D
   });
 }
 
-const ABAS: AbaOperon[] = ["abertos", "em_julgamento", "resultados"];
+const ABAS: AbaOperon[] = ["abertos", "anunciados", "em_julgamento", "resultados"];
 export function filtrosDaUrl(params: URLSearchParams): { filtros: Partial<FiltrosChamadas>; aba?: AbaOperon } | null {
   const out: Partial<FiltrosChamadas> = {};
   if (params.get("prazo") === "7d") out.prazo = "7d";
@@ -104,12 +103,12 @@ export function salvarFiltros(userId: string | undefined, filtros: FiltrosChamad
 
 const fmt = (v: string | null) => v ? new Date(v).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "";
 const celula = (v: string) => /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-export const ROTULO_SITUACAO: Record<string, string> = { aberto: "Aberto", em_julgamento: "Em julgamento", encerrado: "Encerrado", resultado: "Resultado", revogado: "Revogado" };
+export const ROTULO_SITUACAO: Record<string, string> = { aberto: "Aberto", anunciado: "Anunciado", em_julgamento: "Em julgamento", encerrado: "Encerrado", resultado: "Resultado", revogado: "Revogado" };
 export function gerarCsv(rows: EditalPublicado[], agora = Date.now()): string {
-  const cab = ["Título", "Número", "Fonte", "Situação", "Prazo", "Publicação", "Restrição para IES", "Valor (R$)", "Tipo de valor", "Situação do valor", "Observação do valor", "Link oficial"];
+  const cab = ["Título", "Número", "Fonte", "Situação", "Abertura anunciada", "Prazo", "Publicação", "Restrição para IES", "Valor (R$)", "Tipo de valor", "Situação do valor", "Observação do valor", "Link oficial"];
   const linhas = rows.map(e => [
-    e.titulo, numeroEdital(e), e.oe_fonte?.nome ?? "", ROTULO_SITUACAO[situacaoEdital(e, agora) ?? ""] ?? "",
-    fmt(prazoEdital(e, agora)), fmt(dataPublicacao(e)) + (dataPublicacaoInfo(e).aproximada ? " (data aproximada)" : ""), temRestricaoIes(e) ? "Sim" : "Não",
+    e.titulo, numeroEdital(e), e.oe_fonte?.nome ?? "", ROTULO_SITUACAO[situacaoPortal(e, agora) ?? ""] ?? "",
+    fmt(situacaoPortal(e, agora) === "anunciado" ? rodadaAnunciadaPortal(e, agora)?.abertura ?? null : null), fmt(prazoEdital(e, agora)), fmt(dataPublicacao(e)) + (dataPublicacaoInfo(e).aproximada ? " (data aproximada)" : ""), temRestricaoIes(e) ? "Sim" : "Não",
     numeroValor(e.valor_total_reais)?.toFixed(2).replace(".", ",") ?? "", situacaoValor(e) === "sem_valor" ? "Sem valor" : rotuloTipoValor(e),
     ROTULO_SITUACAO_VALOR[situacaoValor(e)], e.valor_observacao ?? "", e.url_oficial ?? "",
   ].map(v => celula(String(v))).join(";"));

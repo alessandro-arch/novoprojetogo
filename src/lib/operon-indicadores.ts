@@ -1,5 +1,4 @@
-import { situacaoEdital } from "@/pages/editais/CuradoriaPage";
-import { prazoEdital, type EditalPublicado } from "@/lib/operon-portal";
+import { situacaoPortal, prazoEdital, type EditalPublicado } from "@/lib/operon-portal";
 import { aplicarFiltrosExtras, dataPublicacao } from "@/lib/operon-chamadas";
 
 const DIA = 86_400_000;
@@ -9,10 +8,10 @@ export interface Indicadores { abertos: number; encerram7: number; lancados30: n
 export function calcularIndicadores(rows: EditalPublicado[], agora = Date.now()): Indicadores {
   const base = publicados(rows);
   return {
-    abertos: base.filter(e => situacaoEdital(e, agora) === "aberto").length,
+    abertos: base.filter(e => situacaoPortal(e, agora) === "aberto").length,
     encerram7: aplicarFiltrosExtras(base, { prazo: "7d", publicados: "" }, agora).length,
     lancados30: aplicarFiltrosExtras(base, { prazo: "", publicados: "30d" }, agora).length,
-    emJulgamento: base.filter(e => situacaoEdital(e, agora) === "em_julgamento").length,
+    emJulgamento: base.filter(e => situacaoPortal(e, agora) === "em_julgamento").length,
   };
 }
 
@@ -42,7 +41,7 @@ export function lancamentosPorMes(rows: EditalPublicado[], agora = Date.now(), m
 
 export function abertosPorFonte(rows: EditalPublicado[], agora = Date.now()) {
   const m = new Map<string, { slug: string; nome: string; total: number }>();
-  publicados(rows).filter(e => situacaoEdital(e, agora) === "aberto").forEach(e => {
+  publicados(rows).filter(e => situacaoPortal(e, agora) === "aberto").forEach(e => {
     const slug = (e.oe_fonte?.slug ?? "outra").toLowerCase();
     const atual = m.get(slug) ?? { slug, nome: e.oe_fonte?.nome ?? "Outra fonte", total: 0 };
     atual.total++; m.set(slug, atual);
@@ -51,7 +50,7 @@ export function abertosPorFonte(rows: EditalPublicado[], agora = Date.now()) {
 }
 export function abertosPorEsfera(rows: EditalPublicado[], agora = Date.now()) {
   const conta = { nacional: 0, estadual: 0, outra: 0 };
-  publicados(rows).filter(e => situacaoEdital(e, agora) === "aberto").forEach(e => {
+  publicados(rows).filter(e => situacaoPortal(e, agora) === "aberto").forEach(e => {
     const s = e.oe_fonte?.esfera; conta[s === "nacional" || s === "estadual" ? s : "outra"]++;
   });
   return [
