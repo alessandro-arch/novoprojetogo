@@ -65,6 +65,9 @@ export const SECOES: { id: SecaoId; titulo: string }[] = [
   { id: "outros", titulo: "Outros campos enviados pelo Hermes" },
 ];
 const ABRANGENCIA: Record<string, string> = { estadual: "Estadual", nacional: "Nacional", internacional: "Internacional" };
+/** Declaração literal de cobertura do país inteiro, como a Finep publica ("Todo Brasil"). É o mesmo dado no vocabulário da ficha, não uma inferência. */
+const PAIS_INTEIRO = /^todo (?:o )?(?:brasil|territ[óo]rio nacional)\.?$/i;
+export const abrangenciaNormalizada = (v: string) => PAIS_INTEIRO.test(v.trim()) ? "nacional" : v;
 export const ROTULO_STATUS: Record<string, string> = { pendente: "Aguardando revisão", aprovado: "Aprovada pela curadoria", editado: "Editada pela curadoria", descartado: "Rejeitada pela curadoria" };
 
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
@@ -247,7 +250,8 @@ export interface Avaliacao {
 export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaFicha[], vigentes: LinhaFicha[] = []): Avaliacao {
   const def = defCampo(linha.campo), origem = linha.origem ?? "hermes", avisos: string[] = [];
   const base = { linha, def, origem, avisos };
-  const bruto = valorDaLinha(linha);
+  const lido = valorDaLinha(linha);
+  const bruto = def.destino === "abrangencia" ? abrangenciaNormalizada(lido) : lido;
   const dados = dadosDaLinha(linha);
   avisos.push(...inconsistenciasSemanticas(linha, vigentes));
   const nao = (motivo: string, exibicao = bruto || "Sem valor"): Avaliacao => ({ ...base, exibicao, valorDestino: null, selecionavel: false, motivo });
@@ -274,7 +278,7 @@ export function avaliar(linha: LinhaFicha, edital: EditalFicha, rodadas: RodadaF
     valor = rs ? bruto : null;
     exibicao = rs ? rs.map((r, i) => `Rodada ${i + 1}: ${[r.abertura && `abertura ${dataProposta(r.abertura)?.texto}`, r.prazo_fim && `prazo ${dataProposta(r.prazo_fim)?.texto}`, r.resultado_em && `resultado ${dataProposta(r.resultado_em)?.texto}`].filter(Boolean).join(", ")}`).join("\n") : bruto;
   }
-  if (destino === "abrangencia" && bruto === "nacional" && !/abrang[êe]ncia nacional|todo o (?:territ[óo]rio nacional|brasil)|qualquer (?:UF|unidade da federa[çc][ãa]o)|todas as (?:UFs|unidades da federa[çc][ãa]o)/i.test(evidenciaDaLinha(linha)))
+  if (destino === "abrangencia" && bruto === "nacional" && !/abrang[êe]ncia nacional|todo (?:o )?(?:territ[óo]rio nacional|brasil)|qualquer (?:UF|unidade da federa[çc][ãa]o)|todas as (?:UFs|unidades da federa[çc][ãa]o)/i.test(evidenciaDaLinha(linha)))
     avisos.push("Abrangência nacional sem evidência explícita: o rótulo nacional, sozinho, não comprova participação de qualquer UF.");
   if (dados?.por_papel) avisos.push("Restrição específica por papel: confira executora e parceira separadamente; não aplicar como restrição geral da ficha.");
   if (["objetivo", "quem_pode"].includes(destino) && cortado(curadoAtual(destino, edital, rodadas)) && bruto.length <= 120)

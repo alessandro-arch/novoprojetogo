@@ -8,13 +8,13 @@ import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
 import {
   analisarEdital, filaDoLote, marcacoesDoLote, NA_FILA, paresDuplicados, payloadArquivamento, payloadPublicacao, ressalvasDoLote, semelhancaTitulos,
 } from "@/lib/operon-curadoria-lote";
-import { cortado } from "@/lib/operon-ficha-propostas";
+import { abrangenciaNormalizada, cortado } from "@/lib/operon-ficha-propostas";
 import CuradoriaLote from "@/components/operon/CuradoriaLote";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // Cópia dos editais não descartados e das propostas dos 36 rascunhos reais, consultada em 25/12/2026. Nenhum teste acessa o banco.
 const AGORA = new Date("2026-12-25T09:00:00Z").getTime();
-const mocks = vi.hoisted(() => ({ writes: [] as { table: string; payload: Record<string, unknown>; filtros: Record<string, unknown> }[], toast: vi.fn(), tabelas: {} as Record<string, { edital_id: string }[]>, simulando: false }));
+const mocks = vi.hoisted(() => ({ writes: [] as { table: string; payload: Record<string, unknown>; filtros: Record<string, unknown> }[], toast: vi.fn(), invoke: vi.fn(), tabelas: {} as Record<string, { edital_id: string }[]>, simulando: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "curador1" } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock("@/lib/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), useModoVisualizacao: () => mocks.simulando }));
@@ -35,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => {
     });
     return b;
   };
-  return { supabase: { from: consulta, rpc: async () => ({ data: true, error: null }), functions: { invoke: vi.fn() } } };
+  return { supabase: { from: consulta, rpc: async () => ({ data: true, error: null }), functions: { invoke: mocks.invoke } } };
 });
 
 const editais = (dados.editais as unknown as EditalRow[]).map(e => ({ ...e, oe_rodada: (dados.rodadas as unknown as { edital_id: string; ordem: number; abertura: string | null; prazo_fim: string | null }[]).filter(r => r.edital_id === e.id) })) as EditalRow[];
@@ -53,6 +53,22 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 6, julgamento: 4, encerrados: 0, pendencias: 26 });
     expect(f.grupos.abertos.map(a => a.edital.oe_fonte?.slug).sort()).toEqual(["cnpq", "confap", "finep", "finep", "finep", "finep"]);
     expect(f.grupos.julgamento.every(a => a.edital.oe_fonte?.slug === "fapes" && a.situacao === "em_julgamento")).toBe(true);
+  });
+
+  it("abrangência: a declaração literal \"Todo Brasil\" da Finep carrega como nacional; nada além do declarado é inferido", () => {
+    const f = fila();
+    const finep = f.grupos.abertos.filter(a => a.edital.oe_fonte?.slug === "finep");
+    expect(finep).toHaveLength(4);
+    for (const a of finep) {
+      expect(a.campos.abrangencia).toBe("nacional");
+      expect(a.sintese.find(l => l.chave === "abrangencia")).toMatchObject({ texto: "Nacional", origem: "sugestao" });
+      expect(payloadPublicacao(a, "2026-12-25T12:00:00.000Z", "curador1").abrangencia).toBe("nacional");
+    }
+    // Sem a declaração literal, o mesmo edital volta a ficar com a abrangência a definir.
+    const semDeclaracao = analisarEdital(finep[0].edital, linhas[finep[0].edital.id].map(l => l.campo === "abrangencia" ? { ...l, valor: "Brasil", trecho_origem: "Brasil" } : l), AGORA);
+    expect(semDeclaracao.campos.abrangencia).toBeUndefined();
+    expect(abrangenciaNormalizada("Todo o Brasil")).toBe("nacional");
+    for (const v of ["Brasil", "Regiões Norte e Nordeste", "Brasil e exterior"]) expect(abrangenciaNormalizada(v)).toBe(v);
   });
 
   it("os seis encerrados da CONFAP têm rodada com prazo futuro: vão para pendências, não para arquivamento automático", () => {
@@ -213,6 +229,9 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     await clicar(botao(/^Publicar 5 editais$/));
     expect(mocks.writes).toEqual([]);
     await clicar(botao(/^Publicar agora$/));
+    // Publicar em bloco só altera a ficha e marca propostas: não cria evento, envio nem chama serviço de notificação.
+    expect([...new Set(mocks.writes.map(w => w.table))].sort()).toEqual(["oe_edital", "oe_extracao"]);
+    expect(mocks.invoke).not.toHaveBeenCalled();
     const editaisGravados = mocks.writes.filter(w => w.table === "oe_edital");
     expect(editaisGravados).toHaveLength(5);
     for (const w of editaisGravados) {
