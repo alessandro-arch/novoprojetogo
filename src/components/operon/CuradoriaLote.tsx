@@ -18,6 +18,7 @@ import FonteBadge from "@/components/operon/FonteBadge";
 import { oe, fmtData, rodadaVigente, SITUACOES, StatusCuradoriaBadge, semNumero, type EditalRow } from "@/pages/editais/CuradoriaPage";
 import { CAMPOS_LIDOS, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
 import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
+import { acompanhamentoConfirmado } from "@/lib/operon-curadoria-state";
 import {
   filaDoLote, marcacoesDoLote, NA_FILA, PAPEL_FONTE, payloadArquivamento, payloadPublicacao, podeArquivarEmLote, podePublicarEmLote, principalDoPar, ressalvasDoLote,
   ROTULO_GRUPO, ROTULO_ORIGEM, ROTULO_TEMA, type AnaliseLote, type DecisoesPares, type GrupoFila,
@@ -93,9 +94,12 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
 
   const grupo = aba === "duplicidades" ? [] : fila.grupos[aba];
   const publica = aba === "abertos" || aba === "julgamento";
+  const elegiveis = grupo.filter(a => publica ? podePublicarEmLote(a) : podeArquivarEmLote(a));
+  const pendentes = naFila.filter(e => !acompanhamentoConfirmado(e));
+  const acompanhados = naFila.filter(acompanhamentoConfirmado);
   const selecionados = grupo.filter(a => marcados.includes(a.edital.id) && (publica ? podePublicarEmLote(a) : podeArquivarEmLote(a)));
   const alternar = (id: string, v: boolean) => setMarcados(m => v ? [...new Set([...m, id])] : m.filter(x => x !== id));
-  const todos = grupo.length > 0 && selecionados.length === grupo.length;
+  const todos = elegiveis.length > 0 && selecionados.length === elegiveis.length;
   const ressalvas = (a: AnaliseLote) => ressalvasDoLote(a, manter[a.edital.id] ?? []);
   const faltaAceite = selecionados.filter(a => ressalvas(a).length > 0 && !aceites.includes(a.edital.id)).length;
   const travado = bloqueado || simulando;
@@ -139,19 +143,21 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Identidade e={e} />
-            <Badge variant="secondary">{SITUACOES[a.situacao ?? ""] ?? "Situação a definir"}</Badge>
+            {acompanhamentoConfirmado(e) && <Badge variant="outline">Segunda fase · acompanhamento confirmado</Badge>}
+            <Badge variant="secondary">{acompanhamentoConfirmado(e) ? "Acompanhamento de resultados" : SITUACOES[a.situacao ?? ""] ?? "Situação a definir"}</Badge>
             {e.situacao && e.situacao !== a.situacao && <Badge variant="outline">Fonte: {SITUACOES[e.situacao] ?? e.situacao}</Badge>}
             {a.vinculos.some(x => x.papel === "principal") && <Badge variant="outline"><Link2 className="mr-1 h-3 w-3" aria-hidden="true" />Oportunidade única FAPES × CONFAP</Badge>}
             {ressalvasDoLote(a).length > 0 && a.grupo !== "pendencias" && <Badge variant="outline" className="border-warning/40 bg-warning-light text-foreground">Com ressalva</Badge>}
           </div>
           <p className="break-words text-sm font-medium text-foreground">{e.titulo}</p>
+          {acompanhamentoConfirmado(e) && <p className="text-sm text-muted-foreground">Fora do trabalho pendente, inclusive após recarregar. Sem publicação ou arquivamento; cronogramas, fontes e coletores preservados.</p>}
           {a.grupo === "pendencias" ? (
             <ul className="space-y-1">
               {a.criticas.map((c, i) => <li key={i} className="flex gap-2 text-sm text-foreground"><Badge variant="destructive" className="h-fit shrink-0">{ROTULO_TEMA[c.tema]}</Badge><span className="min-w-0 break-words">{c.texto}</span></li>)}
             </ul>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {a.situacao === "em_julgamento" ? "Acompanhamento de resultado" : v?.prazo_fim ? `Prazo: ${fmtData(v.prazo_fim)}` : "Prazo ainda não divulgado"}
+              {acompanhamentoConfirmado(e) ? `Proposta completa (segunda fase): ${v?.prazo_fim ? fmtData(v.prazo_fim) : "sem data registrada"}` : a.situacao === "em_julgamento" ? "Acompanhamento de resultado" : v?.prazo_fim ? `Prazo: ${fmtData(v.prazo_fim)}` : "Prazo ainda não divulgado"}
               {" · "}{Object.keys(a.campos).length + Object.keys(a.substituicoes).length} {Object.keys(a.campos).length + Object.keys(a.substituicoes).length === 1 ? "sugestão válida do Hermes" : "sugestões válidas do Hermes"}
             </p>
           )}
@@ -188,7 +194,8 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
       <CardHeader className="space-y-1">
         <CardTitle className="text-lg font-heading">Curadoria em bloco</CardTitle>
         <CardDescription>
-          {naFila.length} {naFila.length === 1 ? "edital na fila, classificado" : "editais na fila, classificados"} pela situação vigente. Nada é publicado ou arquivado sem a sua confirmação.
+          <span data-testid="fila-pendente">{pendentes.length} oportunidades restantes na fila de curadoria.</span> Nada é publicado ou arquivado sem a sua confirmação.
+          {acompanhados.length > 0 && <span className="mt-1 block">{acompanhados.length} CONFAP em acompanhamento confirmado, fora do trabalho pendente, inclusive após recarregar.</span>}
           {!extQ.isLoading && !extQ.isError && <span data-testid="lote-resumo" className="mt-1 block">
             Novas oportunidades: {fila.grupos.abertos.length} prontas e {fila.grupos.pendencias.length} com pendência. Acompanhamento de resultados: {fila.grupos.julgamento.length}, fora da fila de novas oportunidades. Fontes complementares de oportunidades únicas: {fila.grupos.complementares.length}, sem publicação separada.
           </span>}
@@ -255,8 +262,8 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
                 {aba === "julgamento" && <p className="text-sm text-muted-foreground">Inscrições encerradas: estes editais ficam fora da fila de novas oportunidades. Se publicados, aparecem no portal como em julgamento, apenas para acompanhamento do resultado.</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-h-11 items-center gap-2">
-                    <Checkbox id={`todos-${aba}`} className="h-5 w-5" checked={todos} disabled={mut.isPending} onCheckedChange={(c) => setMarcados(m => c === true ? [...new Set([...m, ...grupo.map(a => a.edital.id)])] : m.filter(id => !grupo.some(a => a.edital.id === id)))} />
-                    <Label htmlFor={`todos-${aba}`}>Selecionar todos ({grupo.length})</Label>
+                    <Checkbox id={`todos-${aba}`} className="h-5 w-5" checked={todos} disabled={mut.isPending || !elegiveis.length} onCheckedChange={(c) => setMarcados(m => c === true ? [...new Set([...m, ...elegiveis.map(a => a.edital.id)])] : m.filter(id => !grupo.some(a => a.edital.id === id)))} />
+                    <Label htmlFor={`todos-${aba}`}>Selecionar todos ({elegiveis.length})</Label>
                   </div>
                   {publica
                     ? <Button disabled={!selecionados.length || travado || mut.isPending} onClick={() => setRevisando(true)}><Send className="mr-2 h-4 w-4" />Revisar lote ({selecionados.length})</Button>

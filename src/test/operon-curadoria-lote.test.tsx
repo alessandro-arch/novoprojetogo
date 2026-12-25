@@ -3,7 +3,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dados from "./fixtures/fila-lote-2026-12-25.json";
-import type { EditalRow } from "@/pages/editais/CuradoriaPage";
+import { FILTROS_PADRAO, filtrarCuradoria, ehVigente, type EditalRow } from "@/pages/editais/CuradoriaPage";
+import { acompanhamentoConfirmado, validarAcaoAcompanhamento } from "@/lib/operon-curadoria-state";
 import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
 import {
   analisarEdital, divergenciaDeFontes, filaDoLote, marcacoesDoLote, NA_FILA, paresDuplicados, payloadArquivamento, payloadPublicacao, ressalvasDoLote, semelhancaTitulos,
@@ -46,13 +47,41 @@ const achar = (slug: string, trecho: string) => editais.find(e => e.oe_fonte?.sl
 const analise = (f: ReturnType<typeof fila>, e: EditalRow) => f.analises.find(a => a.edital.id === e.id)!;
 
 describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
+  it("lote aceito: 25 pendentes e cinco em acompanhamento persistem com dados recarregados, sem mudar as fichas", () => {
+    const publicados = new Set(fila().grupos.abertos.filter(a => a.edital.oe_fonte?.slug === "finep" || a.edital.oe_fonte?.slug === "cnpq").map(a => a.edital.id));
+    expect(publicados.size).toBe(5);
+    const aposLote = editais.map(e => ({ ...e, status_curadoria: publicados.has(e.id) ? "publicado" : e.oe_fonte?.slug === "confap" && e.numero === "52" ? "descartado" : e.status_curadoria }));
+    const original = JSON.stringify(aposLote);
+    for (const dadosLidos of [aposLote, JSON.parse(original) as EditalRow[]]) {
+      const f = filaDoLote(dadosLidos, linhas, {}, AGORA);
+      expect(f.analises.filter(a => !acompanhamentoConfirmado(a.edital))).toHaveLength(25);
+      const acompanhados = f.grupos.julgamento.filter(a => acompanhamentoConfirmado(a.edital));
+      expect(acompanhados.map(a => a.edital.numero).sort()).toEqual(["112", "116", "117", "118", "119"]);
+      const lista = filtrarCuradoria(dadosLidos, FILTROS_PADRAO, AGORA);
+      expect(lista.filter(e => NA_FILA.includes(e.status_curadoria))).toHaveLength(25);
+      expect(lista.some(acompanhamentoConfirmado)).toBe(false);
+      expect(filtrarCuradoria(dadosLidos, { ...FILTROS_PADRAO, vigencia: "acompanhamento" }, AGORA)).toHaveLength(5);
+      for (const a of acompanhados) {
+        expect(a.edital.status_curadoria).toBe("rascunho");
+        expect(ehVigente(a.edital, AGORA)).toBe(false);
+        expect(() => payloadPublicacao(a, "t", "u")).toThrow(/acompanhamento confirmado/);
+        expect(() => payloadArquivamento(a, "t")).toThrow();
+        for (const acao of ["publicar", "salvar_publicado", "descartar"] as const) expect(() => validarAcaoAcompanhamento(a.edital, acao)).toThrow();
+        expect(() => validarAcaoAcompanhamento(a.edital, "revisao")).not.toThrow();
+        expect(acompanhamentoConfirmado({ ...a.edital, id: "outro-confap" })).toBe(false);
+        expect(acompanhamentoConfirmado({ ...a.edital, oe_fonte: { slug: "fapes", nome: "FAPES" } })).toBe(false);
+      }
+    }
+    expect(JSON.stringify(aposLote)).toBe(original);
+  });
+
   it("classifica a fila pela situação vigente, e só rascunhos entram", () => {
     const f = fila();
     expect(f.analises).toHaveLength(36);
     expect(f.analises.every(a => NA_FILA.includes(a.edital.status_curadoria))).toBe(true);
-    expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 8, julgamento: 6, encerrados: 0, pendencias: 16, complementares: 6 });
+    expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 8, julgamento: 11, encerrados: 0, pendencias: 16, complementares: 1 });
     expect(f.grupos.abertos.map(a => a.edital.oe_fonte?.slug).sort()).toEqual(["cnpq", "confap", "fapes", "fapes", "finep", "finep", "finep", "finep"]);
-    expect(f.grupos.julgamento.every(a => a.edital.oe_fonte?.slug === "fapes" && a.situacao === "em_julgamento")).toBe(true);
+    expect(f.grupos.julgamento.every(a => acompanhamentoConfirmado(a.edital) || (a.edital.oe_fonte?.slug === "fapes" && a.situacao === "em_julgamento"))).toBe(true);
   });
 
   it("abrangência: a declaração literal \"Todo Brasil\" da Finep carrega como nacional; nada além do declarado é inferido", () => {
@@ -79,10 +108,10 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     expect(sozinho[0].criticas.some(c => c.tema === "prazo" && /rodada com prazo futuro/.test(c.texto))).toBe(true);
     expect(payloadArquivamento(sozinho[0], "2026-12-25T09:00:00Z")).toEqual({ status_curadoria: "descartado" });
     for (const a of confap.filter(a => a.grupo !== "pendencias")) {
-      expect(a.grupo).toBe("complementares");
+      expect(a.grupo).toBe("julgamento");
       // Nenhuma fonte é descartada nem publicada de novo.
       expect(() => payloadArquivamento(a, "2026-12-25T09:00:00Z")).toThrow(/não pode ser arquivado/);
-      expect(() => payloadPublicacao(a, "2026-12-25T09:00:00Z", "curador1")).toThrow(/não é publicada separadamente/);
+      expect(() => payloadPublicacao(a, "2026-12-25T09:00:00Z", "curador1")).toThrow(/acompanhamento confirmado/);
     }
   });
 
@@ -104,7 +133,7 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
       expect(a.edital.verificado_em ?? null).toBeNull();
       expect(cortado(valor)).toBe(false);
     }
-    if (a.grupo !== "abertos" && a.grupo !== "julgamento") return;
+    if (acompanhamentoConfirmado(a.edital) || (a.grupo !== "abertos" && a.grupo !== "julgamento")) return;
     const p = payloadPublicacao(a, "2026-12-25T09:00:00Z", "curador1") as Record<string, unknown>;
     expect(p).toMatchObject({ status_curadoria: "publicado", verificado_por: "curador1" });
     expect(Object.keys(p).filter(k => k.startsWith("valor_") || /rodada|prazo|situacao|areas/.test(k))).toEqual([]);
@@ -173,7 +202,7 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     // Padrão: a ficha da FAPES (diretriz do ES) é a principal e a da CONFAP (chamada transnacional) fica vinculada.
     for (const p of pares) {
       const c = analise(f, p.confap);
-      expect(c.grupo).toBe("complementares");
+      expect(c.grupo).toBe(acompanhamentoConfirmado(c.edital) ? "julgamento" : "complementares");
       expect(c.vinculos).toEqual([{ chave: p.chave, papel: "complementar", outro: p.fapes }]);
       expect(c.criticas.some(x => x.tema === "duplicidade")).toBe(false);
       if (NA_FILA.includes(p.fapes.status_curadoria)) {
@@ -183,7 +212,7 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
         expect(a.notas.join(" ")).toMatch(/Chamada transnacional \(CONFAP nº \d+\) permanece vinculada como fonte complementar, sem publicação separada e sem descarte/);
       }
     }
-    expect(f.grupos.complementares).toHaveLength(6);
+    expect(f.grupos.complementares).toHaveLength(1);
     // A ficha principal preserva os próprios requisitos e não recebe datas da outra fonte.
     const a = analise(f, azul.fapes), p = payloadPublicacao(a, "t", "u") as Record<string, unknown>;
     expect(a.grupo).toBe("abertos");
@@ -195,7 +224,7 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     expect(divergenciaDeFontes(azul.fapes, { ...azul.confap, situacao: "aberto" }, AGORA)).toBeNull();
     // Equivalente já publicado: o rascunho da outra fonte é sempre complementar, mesmo que o curador tente invertê-lo.
     expect(ramp.fapes.status_curadoria).toBe("publicado");
-    expect(analise(fila({ [ramp.chave]: ramp.confap.id }), ramp.confap).grupo).toBe("complementares");
+    expect(analise(fila({ [ramp.chave]: ramp.confap.id }), ramp.confap).grupo).toBe("julgamento");
 
     // Ajuste do curador: ficha principal passa a ser a da CONFAP; a da FAPES vira complementar.
     const invertido = fila({ [bio.chave]: bio.confap.id });
@@ -205,7 +234,7 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     // Oportunidades distintas: cada registro volta a ser avaliado sozinho.
     const distintos = fila({ [bio.chave]: "distintos" });
     expect(analise(distintos, bio.fapes).vinculos).toEqual([]);
-    expect(analise(distintos, bio.confap).grupo).toBe("pendencias");
+    expect(analise(distintos, bio.confap).grupo).toBe("julgamento");
   });
 
   it("aberto sem datas e sem prazo proposto exige aceite explícito (ressalva), sem data presumida", () => {
@@ -238,12 +267,27 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
   });
   afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 
+
+  it("selecionar todos no acompanhamento exclui os cinco CONFAP da publicação, mesmo após remontar", async () => {
+    await montar();
+    await aba(/Acompanhamento de resultados/);
+    for (const e of editais.filter(acompanhamentoConfirmado)) {
+      const checkbox = host.querySelector(`[data-testid="lote-item-${e.id}"] button[role="checkbox"]`) as HTMLButtonElement;
+      expect(checkbox.disabled).toBe(true);
+    }
+    await clicar(host.querySelector("#todos-julgamento")!);
+    await clicar(botao(/Revisar lote \(6\)/));
+    expect(document.body.querySelectorAll('[data-testid^="sintese-"]')).toHaveLength(6);
+    for (const e of editais.filter(acompanhamentoConfirmado)) expect(document.body.querySelector(`[data-testid="sintese-${e.id}"]`)).toBeNull();
+    expect(mocks.writes).toEqual([]);
+  });
+
   it("abre com os quatro grupos e as duplicidades, sem gravar nada", async () => {
     await montar();
     const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
-    expect(abas).toEqual(["Abertos prontos 8", "Acompanhamento de resultados 6", "Encerrados 0", "Pendências críticas 16", "Oportunidades únicas 6"]);
-    expect(host.querySelector('[data-testid="lote-resumo"]')?.textContent).toMatch(/Novas oportunidades: 8 prontas e 16 com pendência\. Acompanhamento de resultados: 6, fora da fila de novas oportunidades\. Fontes complementares de oportunidades únicas: 6, sem publicação separada\./);
-    expect(host.textContent).toMatch(/36 editais na fila/);
+    expect(abas).toEqual(["Abertos prontos 8", "Acompanhamento de resultados 11", "Encerrados 0", "Pendências críticas 16", "Oportunidades únicas 6"]);
+    expect(host.querySelector('[data-testid="lote-resumo"]')?.textContent).toMatch(/Novas oportunidades: 8 prontas e 16 com pendência\. Acompanhamento de resultados: 11, fora da fila de novas oportunidades\. Fontes complementares de oportunidades únicas: 1, sem publicação separada\./);
+    expect(host.textContent).toMatch(/31 oportunidades restantes na fila de curadoria/);
     expect(mocks.writes).toEqual([]);
   });
 
@@ -315,10 +359,10 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     const abas = () => [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
     await clicar(par.querySelector(`[id="${bio.chave}-${bio.confap.id}"]`)!);
     expect(par.textContent).toMatch(/Ajustado nesta sessão/);
-    expect(abas()).toContain("Acompanhamento de resultados 5");
-    expect(abas()).toContain("Pendências críticas 17");
+    expect(abas()).toContain("Acompanhamento de resultados 10");
+    expect(abas()).toContain("Pendências críticas 16");
     await clicar(botao(/^Voltar ao padrão$/));
-    expect(abas()).toContain("Acompanhamento de resultados 6");
+    expect(abas()).toContain("Acompanhamento de resultados 11");
     expect(abas()).toContain("Pendências críticas 16");
     expect(mocks.writes).toEqual([]);
   });
@@ -347,7 +391,7 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     expect([...host.querySelectorAll('[data-testid^="lote-item-"]')].every(li => !/Acompanhamento de resultado/.test(li.textContent ?? ""))).toBe(true);
     await aba(/Acompanhamento de resultados/);
     expect(host.textContent).toMatch(/ficam fora da fila de novas oportunidades/);
-    expect(host.querySelectorAll('[data-testid^="lote-item-"]')).toHaveLength(6);
+    expect(host.querySelectorAll('[data-testid^="lote-item-"]')).toHaveLength(11);
     await clicar(host.querySelector(`[data-testid="lote-item-${achar("fapes", "26/2026").id}"] button[role="checkbox"]`)!);
     await clicar(botao(/Revisar lote \(1\)/));
     await clicar(botao(/^Publicar 1 edital$/));

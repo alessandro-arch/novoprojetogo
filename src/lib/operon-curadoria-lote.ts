@@ -3,7 +3,7 @@
 import { fmtData, rodadaVigente, situacaoEdital, type EditalRow } from "@/pages/editais/CuradoriaPage";
 import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "./operon-curadoria-revisao";
 import { cortado, dataProposta, textoLegivel, valorDaLinha, type EditalFicha, type LinhaFicha, type RodadaFicha } from "./operon-ficha-propostas";
-import { transicaoCuradoria } from "./operon-curadoria-state";
+import { acompanhamentoConfirmado, transicaoCuradoria } from "./operon-curadoria-state";
 import { entradaDoEdital, numeroValor, situacaoValor, textoValor, validarValor } from "./operon-valores";
 import { ROTULO_RESTRICAO } from "./operon-v21";
 
@@ -208,7 +208,9 @@ export function filaDoLote(editais: EditalRow[], linhasPorEdital: Record<string,
         notas.push(`A ${fonteDe(outro)} registra rodada até ${fmtData(rodadaVigente(outro.oe_rodada)!.prazo_fim!)}. A data não é copiada para esta ficha.`);
     }
     // Fonte complementar não é publicada de novo nem arquivada: sai dos lotes e fica junto da ficha principal.
-    const grupo: GrupoFila = vinculos.some(v => v.papel === "complementar") ? "complementares" : criticas.length ? "pendencias" : a.situacao === "aberto" ? "abertos" : a.situacao === "em_julgamento" ? "julgamento"
+    const acompanhamento = acompanhamentoConfirmado(e);
+    if (acompanhamento) notas.push("Segunda fase: acompanhamento confirmado, sem publicação ou arquivamento. Cronogramas, fontes e coletores preservados.");
+    const grupo: GrupoFila = acompanhamento ? "julgamento" : vinculos.some(v => v.papel === "complementar") ? "complementares" : criticas.length ? "pendencias" : a.situacao === "aberto" ? "abertos" : a.situacao === "em_julgamento" ? "julgamento"
       : a.situacao && ENCERRADAS.includes(a.situacao) ? "encerrados" : "pendencias";
     if (!criticas.length && grupo === "pendencias") criticas.push({ tema: "prazo", texto: "Situação do edital não definida." });
     return { ...a, criticas, notas, ressalvas, vinculos, grupo };
@@ -218,11 +220,12 @@ export function filaDoLote(editais: EditalRow[], linhasPorEdital: Record<string,
   return { analises, pares, grupos, paresSemDecisao: pares.filter(p => !decisoes[p.chave]).length };
 }
 
-export const podePublicarEmLote = (a: AnaliseLote) => (a.grupo === "abertos" || a.grupo === "julgamento") && NA_FILA.includes(a.edital.status_curadoria);
-export const podeArquivarEmLote = (a: AnaliseLote) => (a.grupo === "encerrados" || a.grupo === "pendencias") && NA_FILA.includes(a.edital.status_curadoria);
+export const podePublicarEmLote = (a: AnaliseLote) => !acompanhamentoConfirmado(a.edital) && (a.grupo === "abertos" || a.grupo === "julgamento") && NA_FILA.includes(a.edital.status_curadoria);
+export const podeArquivarEmLote = (a: AnaliseLote) => !acompanhamentoConfirmado(a.edital) && (a.grupo === "encerrados" || a.grupo === "pendencias") && NA_FILA.includes(a.edital.status_curadoria);
 
 /** Só campos vazios com sugestão válida e a transição de publicação. Nunca valor, datas de rodada ou decisões estruturadas. */
 export function payloadPublicacao(a: AnaliseLote, agora: string, userId?: string, manterCortados: CampoRevisao[] = []) {
+  if (acompanhamentoConfirmado(a.edital)) throw new Error("CONFAP em acompanhamento confirmado: não é publicado nem trabalho pendente.");
   if (!podePublicarEmLote(a)) throw new Error(a.grupo === "complementares" ? "Fonte complementar de uma oportunidade única: não é publicada separadamente." : "Este edital tem pendência crítica e não pode ser publicado em lote.");
   const trocas = Object.fromEntries(Object.entries(a.substituicoes).filter(([c]) => !manterCortados.includes(c as CampoRevisao)));
   const campos = { ...a.campos, ...trocas } as Partial<Record<CampoRevisao, string>>;

@@ -19,7 +19,7 @@ import { AlertTriangle, Check, ExternalLink, Download, Loader2 } from "lucide-re
 import { Checkbox } from "@/components/ui/checkbox";
 import { oe, fmtData, rodadaVigente, SITUACOES, situacaoEdital, semNumero, exigeConfirmacaoSemRodadas, type EditalRow, type Rodada } from "@/pages/editais/CuradoriaPage";
 import { supabase } from "@/integrations/supabase/client";
-import { atualizarEditalNaLista, transicaoCuradoria, type AcaoCuradoria } from "@/lib/operon-curadoria-state";
+import { acompanhamentoConfirmado, atualizarEditalNaLista, transicaoCuradoria, validarAcaoAcompanhamento, type AcaoCuradoria } from "@/lib/operon-curadoria-state";
 import FonteBadge from "@/components/operon/FonteBadge";
 import AbrangenciaBadge, { ABRANGENCIAS } from "@/components/operon/AbrangenciaBadge";
 import { Switch } from "@/components/ui/switch";
@@ -258,6 +258,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
 
   const mut = useMutation({
     onMutate: async (acao: AcaoCuradoria) => {
+      validarAcaoAcompanhamento(edital, acao);
       await qc.cancelQueries({ queryKey: ["oe-editais"] });
       const anteriores = qc.getQueriesData<EditalRow[]>({ queryKey: ["oe-editais"] });
       const anterior = estado;
@@ -270,6 +271,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
       return { anteriores, anterior, assinatura, atualizado };
     },
     mutationFn: async (acao: AcaoCuradoria) => {
+      validarAcaoAcompanhamento(edital, acao);
       const agora = new Date().toISOString();
       const campos = acao === "descartar" || acao === "despublicar" ? {} : { ...payloadCampos(agora), ...(acao === "publicar" ? confirmacaoAoPublicar(entradaValor, user?.id, agora) : {}) };
       const upd = { ...campos, ...transicaoCuradoria(acao, agora, user?.id) };
@@ -658,9 +660,10 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
       </Card>
 
       <div className="flex flex-wrap gap-2 sticky bottom-0 bg-background py-3">
+        {acompanhamentoConfirmado(edital) && <span className="w-full text-sm text-muted-foreground">Acompanhamento CONFAP confirmado: fora do trabalho pendente; publicação e arquivamento não autorizados.</span>}
         {dirty && <span className="w-full text-sm text-warning-foreground" role="status">Alterações não salvas</span>}
         {pendentes.length > 0 && <span className="w-full text-sm text-muted-foreground" role="status">{pendentes.length === 1 ? "1 sugestão do Hermes ainda não revisada fica fora do salvamento." : `${pendentes.length} sugestões do Hermes ainda não revisadas ficam fora do salvamento.`}</span>}
-        <Button variant={publicado && !dirty ? "outline" : "default"} disabled={busy || sugestoesPendentes || (publicado ? !dirty : rodadasQ.isLoading || rodadasQ.isError)} onClick={() => {
+        <Button variant={publicado && !dirty ? "outline" : "default"} disabled={acompanhamentoConfirmado(edital) || busy || sugestoesPendentes || (publicado ? !dirty : rodadasQ.isLoading || rodadasQ.isError)} onClick={() => {
           if (publicado) { mut.mutate("salvar_publicado"); return; }
           if (exigeConfirmacaoSemRodadas(edital.situacao, rodadasQ.data ?? [])) setConfirmarPublicacao(true);
           else mut.mutate("publicar");
@@ -690,7 +693,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
         </Button>}
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive" disabled={busy || sugestoesPendentes}>Descartar</Button>
+            <Button variant="destructive" disabled={acompanhamentoConfirmado(edital) || busy || sugestoesPendentes}>Descartar</Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>

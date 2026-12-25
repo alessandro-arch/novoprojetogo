@@ -22,6 +22,7 @@ import AbrangenciaBadge, { ABRANGENCIAS, correspondeAbrangencia } from "@/compon
 import type { Tables } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { carregarFontesCuradoria, correspondeFonte, type IdentidadeFonte } from "@/lib/operon-fontes";
+import { acompanhamentoConfirmado } from "@/lib/operon-curadoria-state";
 
 // Tabelas oe_* ainda não estão nos tipos gerados: cast pontual.
 export const oe = supabase as any;
@@ -73,11 +74,12 @@ export const situacaoEdital = (e: Pick<EditalRow, "situacao" | "oe_rodada">, ago
 
 /** Vigente = situação derivada aberta (rodada em andamento ou futura). */
 export const ehVigente = (e: EditalRow, agora = Date.now()): boolean =>
-  e.status_curadoria !== "descartado" && situacaoEdital(e, agora) === "aberto";
+  !acompanhamentoConfirmado(e) && e.status_curadoria !== "descartado" && situacaoEdital(e, agora) === "aberto";
 
 export interface FiltrosCuradoria { vigencia: string; fonte: string; esfera?: string; abrangencia: string; situacao: string; ano: string }
 export const FILTROS_PADRAO: FiltrosCuradoria = { vigencia: "__none__", fonte: "__none__", esfera: "__none__", abrangencia: "__none__", situacao: "__none__", ano: "__none__" };
 export const filtrarCuradoria = (rows: EditalRow[], f: FiltrosCuradoria, agora = Date.now()) => rows.filter((e) => {
+  if (acompanhamentoConfirmado(e) ? f.vigencia !== "acompanhamento" : f.vigencia === "acompanhamento") return false;
   const sit = situacaoEdital(e, agora);
   return correspondeFonte(e, f)
     && (f.ano === "__none__" || e.ano === Number(f.ano))
@@ -87,7 +89,7 @@ export const filtrarCuradoria = (rows: EditalRow[], f: FiltrosCuradoria, agora =
 });
 /** Quantos editais da aba atual ficam escondidos pelos filtros. */
 export const editaisOcultos = (rows: EditalRow[], f: FiltrosCuradoria, status: string, agora = Date.now()) => {
-  const daAba = rows.filter((e) => status === "__none__" || e.status_curadoria === status);
+  const daAba = rows.filter((e) => (f.vigencia === "acompanhamento" ? acompanhamentoConfirmado(e) : !acompanhamentoConfirmado(e)) && (status === "__none__" || e.status_curadoria === status));
   return daAba.length - filtrarCuradoria(daAba, f, agora).length;
 };
 
@@ -289,7 +291,7 @@ const CuradoriaPage = () => {
         )}
 
         <div className="flex flex-wrap gap-3">
-          {filtro("Vigência", vigencia, setVigencia, [["vigentes", "Vigentes"], ["em_julgamento", "Em julgamento"]])}
+          {filtro("Vigência", vigencia, setVigencia, [["vigentes", "Vigentes"], ["em_julgamento", "Em julgamento"], ["acompanhamento", "Acompanhamento CONFAP confirmado"]])}
           {filtro("Fonte", fonte, setFonte, (fontesQ.data ?? []).map((f) => [f.id, f.nome]))}
           {filtro("Esfera", esfera, setEsfera, [["estadual", "Estadual"], ["nacional", "Nacional"]], "Todas")}
           {filtro("Abrangência", abrangencia, setAbrangencia, [...ABRANGENCIAS.map(([v, l]): [string, string] => [v, l]), ["a_definir", "A definir"]], "Todas")}
