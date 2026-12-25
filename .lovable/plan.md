@@ -16,7 +16,7 @@ Três pontos que mudam o desenho dos lotes:
 2. **Há seis prováveis duplicidades FAPES × CONFAP**: FOREST 2026 (FAPES aberto × CONFAP 119), Horizon Europe (FAPES × CONFAP 49, ambos abertos), Economia Azul (FAPES aberto × CONFAP 118), Water4All (FAPES em julgamento × CONFAP 116), Biodiversa+ (FAPES em julgamento × CONFAP 117) e Matérias-Primas (FAPES já publicado × CONFAP 112). Em quatro delas as duas fontes divergem na situação.
 3. **O arquivamento existente é o status "descartado"** com data e motivo gravados automaticamente; o banco só aceita quatro motivos, então o lote usa o motivo "curador". Nenhum registro é excluído e o desarquivamento continua possível.
 
-Dos 23 abertos, 7 não têm rodada registrada (CAPES 5, FAPES 3 dos 4), e nenhum tem valor confirmado. Todos têm propostas pendentes do Hermes para TL;DR, público elegível, recursos, requisitos, restrição para IES, abrangência e prazo.
+Dos 23 abertos, 8 não têm rodada registrada (CAPES 5, FAPES 3) e nenhum tem valor confirmado. Todos têm propostas pendentes do Hermes para TL;DR, público elegível, requisitos, restrição para IES e abrangência; faltam proposta de recursos em 1 da Finep e de prazo em 1 da FAPES.
 
 ## O que será entregue
 
