@@ -62,14 +62,21 @@ export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = 
 
   // Prazo
   const propostasPrazo = r.vigentes.filter(l => l.campo === "prazo_submissao");
-  const fluxoContinuo = propostasPrazo.some(l => /fluxo\s+cont[ií]nuo/i.test(`${l.valor ?? ""} ${l.trecho_origem ?? ""}`));
+  const FLUXO = /fluxo\s+cont[ií]nuo/i;
+  // Comprovado: consta na proposta de prazo ou no trecho literal de origem de uma proposta vigente. Menção só em resumo é exibida, mas não dispensa datas.
+  const fluxoContinuo = propostasPrazo.some(l => FLUXO.test(`${l.valor ?? ""} ${l.trecho_origem ?? ""}`)) || r.vigentes.some(l => FLUXO.test(l.trecho_origem ?? ""));
+  const fluxoMencionado = fluxoContinuo || r.vigentes.some(l => l.status === "pendente" && FLUXO.test(textoLegivel(l.valor) ?? "")) || FLUXO.test(`${edital.resumo_tldr ?? ""} ${edital.recursos ?? ""} ${edital.objetivo ?? ""}`);
   const comData = rodadas.filter(x => x.prazo_fim || x.abertura || x.resultado_em);
   if (edital.situacao && edital.situacao !== situacao && edital.situacao !== "aberto") {
     const futura = rodadas.map(x => x.prazo_fim).filter((p): p is string => !!p && new Date(p).getTime() >= agora).sort()[0];
     criticas.push({ tema: "prazo", texto: `A fonte registra "${edital.situacao.replace("_", " ")}", mas há rodada com prazo futuro${futura ? ` (${fmtData(futura)})` : ""}. Confirme a situação antes de publicar ou arquivar.` });
   }
+  // Fuso: a rodada guarda o instante (23h59 de Brasília = 02h59 UTC do dia seguinte). Proposta só com data confere se bater com o dia
+  // de Brasília ou com o dia UTC do mesmo instante; só diferença real de data vira divergência.
   const diasRegistrados = rodadas.map(x => dia(fmtData(x.prazo_fim)));
-  for (const p of r.prazos.filter(p => p.situacao === "diverge" && p.rotulo === "Prazo de submissão" && !diasRegistrados.includes(dia(p.exibicao) ?? NaN)))
+  const diasUtc = rodadas.filter(x => x.prazo_fim).map(x => new Date(x.prazo_fim!).toISOString().slice(0, 10));
+  const mesmoInstante = (id: string) => { const bruto = limpo(r.vigentes.find(l => l.id === id)?.valor); return /^\d{4}-\d{2}-\d{2}$/.test(bruto) && diasUtc.includes(bruto); };
+  for (const p of r.prazos.filter(p => p.situacao === "diverge" && p.rotulo === "Prazo de submissão" && !diasRegistrados.includes(dia(p.exibicao) ?? NaN) && !mesmoInstante(p.id)))
     criticas.push({ tema: "prazo", texto: `Prazo proposto pelo Hermes (${p.exibicao}) diverge do registrado na ficha (${p.registrado})${umDia(p.exibicao, p.registrado) ? ": diferença de um dia, possivelmente de fuso horário" : ""}.` });
   if (aberto && !comData.length && !fluxoContinuo && propostasPrazo.length) {
     const l = propostasPrazo[0], diaProposto = dataProposta(valorDaLinha(l))?.dia ?? null;
@@ -110,7 +117,7 @@ export function analisarEdital(edital: EditalRow, linhas: LinhaFicha[], agora = 
   const vig = rodadaVigente(edital.oe_rodada);
   const prazo: LinhaSintese = situacao === "em_julgamento"
     ? { chave: "prazo", rotulo: "Prazo", texto: `Inscrições encerradas: acompanhamento do resultado${vig?.resultado_em ? ` (previsto para ${fmtData(vig.resultado_em)})` : ""}.`, origem: "curado" }
-    : vig?.prazo_fim ? { chave: "prazo", rotulo: "Prazo", texto: `Inscrições até ${fmtData(vig.prazo_fim)}`, origem: "curado" }
+    : vig?.prazo_fim ? { chave: "prazo", rotulo: "Prazo", texto: `${fluxoMencionado ? "Fluxo contínuo, com inscrições" : "Inscrições"} até ${fmtData(vig.prazo_fim)}`, origem: "curado" }
     : fluxoContinuo ? { chave: "prazo", rotulo: "Prazo", texto: "Fluxo contínuo, conforme o edital. Nenhuma data é gravada.", origem: "sugestao" }
     : { chave: "prazo", rotulo: "Prazo", texto: "Prazo ainda não divulgado. Nenhuma data é presumida.", origem: "lacuna" };
   const sv = situacaoValor(edital);

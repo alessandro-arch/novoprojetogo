@@ -50,8 +50,8 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     const f = fila();
     expect(f.analises).toHaveLength(36);
     expect(f.analises.every(a => NA_FILA.includes(a.edital.status_curadoria))).toBe(true);
-    expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 5, julgamento: 4, encerrados: 0, pendencias: 27 });
-    expect(f.grupos.abertos.map(a => a.edital.oe_fonte?.slug).sort()).toEqual(["cnpq", "finep", "finep", "finep", "finep"]);
+    expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 6, julgamento: 4, encerrados: 0, pendencias: 26 });
+    expect(f.grupos.abertos.map(a => a.edital.oe_fonte?.slug).sort()).toEqual(["cnpq", "confap", "finep", "finep", "finep", "finep"]);
     expect(f.grupos.julgamento.every(a => a.edital.oe_fonte?.slug === "fapes" && a.situacao === "em_julgamento")).toBe(true);
   });
 
@@ -103,6 +103,25 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     expect(marcacoesDoLote(a).find(m => m.campo === "quem_pode")?.status).toBe("aprovado");
   });
 
+  it("prazo é comparado no fuso correto: mesmo instante em UTC não é divergência, data realmente diferente é", () => {
+    const e = achar("confap", "121");
+    const a = analise(fila(), e);
+    expect(e.oe_rodada?.[0].prazo_fim).toMatch(/^2027-04-14T02:59/);
+    expect(a.criticas.filter(c => c.tema === "prazo")).toEqual([]);
+    const outra = linhas[e.id].map(l => l.campo === "prazo_submissao" ? { ...l, valor: "2027-04-20" } : l);
+    expect(analisarEdital(e, outra, AGORA).criticas.some(c => c.tema === "prazo" && /diverge/.test(c.texto))).toBe(true);
+    expect(analisarEdital(achar("capes", "22/2026"), linhas[achar("capes", "22/2026").id], AGORA).criticas.filter(c => c.tema === "prazo")).toEqual([]);
+  });
+
+  it("fluxo contínuo comprovado na proposta de prazo dispensa datas sem inventar nenhuma", () => {
+    const e = { ...achar("finep", "FINEP-1057230"), oe_rodada: [] } as EditalRow;
+    const base = linhas[e.id].map(l => l.campo === "prazo_submissao" ? { ...l, valor: "Fluxo contínuo", trecho_origem: "As propostas serão recebidas em fluxo contínuo." } : l);
+    const a = analisarEdital(e, base, AGORA);
+    expect(a.criticas.filter(c => c.tema === "prazo")).toEqual([]);
+    expect(a.ressalvas.join(" ")).not.toMatch(/sem datas/);
+    expect(a.sintese.find(s => s.chave === "prazo")?.texto).toMatch(/^Fluxo contínuo, conforme o edital/);
+  });
+
   it("lacunas não bloqueiam e não inventam valor, data ou contrapartida", () => {
     const a = analise(fila(), achar("finep", "FINEP-1057230"));
     expect(a.grupo).toBe("abertos");
@@ -111,6 +130,8 @@ describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
     expect(s.recursos.texto).toMatch(/Nenhum valor é presumido/);
     expect(s.valor.texto).toMatch(/Valor não informado/);
     expect(s.prazo.texto).toBe("Inscrições até 14/01/2027");
+    // Fluxo contínuo mencionado na proposta vigente é reconhecido sem apagar a data registrada.
+    expect(analise(fila(), achar("finep", "FINEP-1060720")).sintese.find(x => x.chave === "prazo")?.texto).toBe("Fluxo contínuo, com inscrições até 30/04/2027");
     const p = payloadPublicacao(a, "t", "u") as Record<string, unknown>;
     expect("recursos" in p).toBe(false);
   });
@@ -174,7 +195,7 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
   it("abre com os quatro grupos e as duplicidades, sem gravar nada", async () => {
     await montar();
     const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
-    expect(abas).toEqual(["Abertos prontos 5", "Em julgamento 4", "Encerrados 0", "Pendências críticas 27", "Duplicidades 6"]);
+    expect(abas).toEqual(["Abertos prontos 6", "Em julgamento 4", "Encerrados 0", "Pendências críticas 26", "Duplicidades 6"]);
     expect(host.textContent).toMatch(/36 editais na fila/);
     expect(mocks.writes).toEqual([]);
   });
@@ -182,6 +203,8 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
   it("revisa e publica o lote de abertos só após a confirmação final, sem tocar em valores", async () => {
     await montar();
     await clicar(host.querySelector("#todos-abertos")!);
+    // Primeiro lote: os cinco sem ressalva. O sexto (CONFAP 121) fica fora por exceção do curador.
+    await clicar(host.querySelector(`[data-testid="lote-item-${achar("confap", "121").id}"] button[role="checkbox"]`)!);
     await clicar(botao(/Revisar lote \(5\)/));
     expect(document.body.textContent).toMatch(/Síntese do lote: 5 editais/);
     expect(document.body.querySelectorAll('[data-testid^="sintese-"]')).toHaveLength(5);
@@ -200,6 +223,16 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     for (const w of mocks.writes.filter(w => w.table === "oe_extracao")) { expect(["aprovado", "editado"]).toContain(w.payload.status); expect(w.filtros.status).toBe("pendente"); }
     expect(new Set(mocks.writes.map(w => w.table))).toEqual(new Set(["oe_edital", "oe_extracao"]));
     expect(host.textContent).toMatch(/Resumo do último lote: 5 publicados/);
+  });
+
+  it("ficha com ressalva só é publicada com o aceite explícito", async () => {
+    await montar();
+    await clicar(host.querySelector(`[data-testid="lote-item-${achar("confap", "121").id}"] button[role="checkbox"]`)!);
+    await clicar(botao(/Revisar lote \(1\)/));
+    expect(botao(/^Publicar 1 edital$/).disabled).toBe(true);
+    await clicar(document.body.querySelector('[id^="aceite-"]')!);
+    expect(botao(/^Publicar 1 edital$/).disabled).toBe(false);
+    expect(mocks.writes).toEqual([]);
   });
 
   it("pendências não têm publicação em bloco; o arquivamento pede confirmação e não exclui", async () => {
@@ -225,7 +258,7 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     expect(par.textContent).toMatch(/Decidido nesta sessão/);
     const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
     expect(abas).toContain("Em julgamento 5");
-    expect(abas).toContain("Pendências críticas 26");
+    expect(abas).toContain("Pendências críticas 25");
     expect(mocks.writes).toEqual([]);
   });
 
@@ -233,7 +266,7 @@ describe("Curadoria em bloco: tela com escritas interceptadas", () => {
     mocks.simulando = true;
     await montar();
     await clicar(host.querySelector("#todos-abertos")!);
-    expect(botao(/Revisar lote \(5\)/).disabled).toBe(true);
+    expect(botao(/Revisar lote \(6\)/).disabled).toBe(true);
     expect(host.textContent).toMatch(/somente leitura/);
   });
 });
