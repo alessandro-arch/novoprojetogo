@@ -68,14 +68,14 @@ afterEach(async () => { await act(async () => root?.unmount()); qc?.clear(); doc
 describe("Publicação visível na curadoria", () => {
   it("inicia em Todos e mantém o edital selecionado e visível após publicar", async () => {
     await open();
-    expect(document.querySelector('[role="tab"][data-state="active"]')?.textContent).toContain("Todos");
+    expect(document.querySelector('[aria-label="Status da curadoria"] [role="tab"][data-state="active"]')?.textContent).toContain("Todos");
     await click("Aprovar e publicar");
     await waitFor(() => expect(button("Publicado ✓")?.disabled).toBe(true));
     expect(mocks.rows[0].status_curadoria).toBe("publicado");
     expect([...document.querySelectorAll("button")].some((element) => element.textContent?.includes("Edital de teste") && element.textContent?.includes("Publicado em"))).toBe(true);
     expect(document.querySelector('a[href="/editais/ed1"]')).not.toBeNull();
-    await waitFor(() => expect(document.querySelector('[role="tab"][data-state="active"]')?.textContent).toBe("Todos 1"));
-    expect([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent?.startsWith("Publicados"))?.textContent).toBe("Publicados 1");
+    await waitFor(() => expect(document.querySelector('[aria-label="Status da curadoria"] [role="tab"][data-state="active"]')?.textContent).toBe("Todos 1"));
+    expect([...document.querySelectorAll('[aria-label="Status da curadoria"] [role="tab"]')].find((tab) => tab.textContent?.startsWith("Publicados"))?.textContent).toBe("Publicados 1");
   });
 
   it("despublica somente após confirmar, preserva a verificação e mantém o edital na lista", async () => {
@@ -120,7 +120,7 @@ describe("Publicação visível na curadoria", () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
     if (!input || !setter) throw new Error("Missing field");
     await act(async () => { setter.call(input, "Novo objetivo"); input.dispatchEvent(new Event("input", { bubbles: true })); });
-    const tab = [...document.querySelectorAll('[role="tab"]')].find((element) => element.textContent?.startsWith("Rascunhos"));
+    const tab = [...document.querySelectorAll('[aria-label="Status da curadoria"] [role="tab"]')].find((element) => element.textContent?.startsWith("Rascunhos"));
     if (!(tab instanceof HTMLElement)) throw new Error("Missing tab");
     await act(async () => { tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
     await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());

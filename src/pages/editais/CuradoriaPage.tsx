@@ -16,6 +16,7 @@ import OperonUserMenu from "@/components/operon/OperonUserMenu";
 import AdminReturnLink from "@/components/admin/AdminReturnLink";
 import IndicadoresUsuarios from "@/components/operon/IndicadoresUsuarios";
 import EditalCuradoriaDetail from "@/components/operon/EditalCuradoriaDetail";
+import CuradoriaLote from "@/components/operon/CuradoriaLote";
 import FonteBadge from "@/components/operon/FonteBadge";
 import AbrangenciaBadge, { ABRANGENCIAS, correspondeAbrangencia } from "@/components/operon/AbrangenciaBadge";
 import type { Tables } from "@/integrations/supabase/types";
@@ -147,7 +148,7 @@ const CuradoriaPage = () => {
   const listaQ = useQuery({
     queryKey: ["oe-editais"],
     queryFn: async () => {
-      const { data, error } = await oe.from("oe_edital").select("id, fonte_id, numero, ano, titulo, categoria, situacao, status_curadoria, url_oficial, visto_ultima_vez_em, verificado_em, verificado_por, publicado_em, resumo_tldr, resumo_tldr_atualizado_em, objetivo, recursos, quem_pode, requisitos_ies, restricao_ies, abrangencia, contrapartida, areas, oe_fonte(slug, nome, esfera, uf), oe_rodada(id, ordem, abertura, prazo_fim, resultado_em)").limit(1000);
+      const { data, error } = await oe.from("oe_edital").select("id, fonte_id, numero, ano, titulo, categoria, situacao, status_curadoria, url_oficial, visto_ultima_vez_em, verificado_em, verificado_por, publicado_em, resumo_tldr, resumo_tldr_atualizado_em, objetivo, recursos, quem_pode, requisitos_ies, restricao_ies, abrangencia, contrapartida, areas, valor_total_reais, valor_tipo, valor_observacao, valor_confirmado_em, valor_confirmado_por, oe_fonte(slug, nome, esfera, uf), oe_rodada(id, ordem, abertura, prazo_fim, resultado_em)").limit(1000);
       if (error) throw error;
       return data as EditalRow[];
     },
@@ -266,8 +267,13 @@ const CuradoriaPage = () => {
 
         <IndicadoresUsuarios />
 
+        {!listaQ.isLoading && !listaQ.isError && (
+          <CuradoriaLote editais={listaQ.data ?? []} bloqueado={dirty || saving}
+            onAbrir={(id) => mudar(() => { setSelId(id); requestAnimationFrame(() => document.getElementById("ficha-curadoria")?.scrollIntoView({ block: "start" })); })} />
+        )}
+
         <Tabs value={status} onValueChange={(valor) => mudar(() => { setStatus(valor); setSelId(null); })}>
-          <TabsList className="h-auto flex flex-wrap justify-start gap-1">
+          <TabsList aria-label="Status da curadoria" className="h-auto flex flex-wrap justify-start gap-1">
             {[["rascunho", "Rascunhos"], ["em_revisao", "Em revisão"], ["publicado", "Publicados"], ["descartado", "Descartados"], [NONE, "Todos"]].map(([valor, label]) => (
               <TabsTrigger key={valor} value={valor} disabled={saving}>
                 {label} <span className="ml-2 tabular-nums">{listaQ.isLoading ? "…" : listaQ.isError ? "-" : valor === NONE ? listaBase.length : contagens[valor] ?? 0}</span>
@@ -294,13 +300,13 @@ const CuradoriaPage = () => {
 
         {isMobile ? (
           selecionado ? (
-            <div className="space-y-3">
+            <div id="ficha-curadoria" className="space-y-3 scroll-mt-4">
               <Button variant="ghost" size="sm" disabled={saving} onClick={() => mudar(() => setSelId(null))}><ArrowLeft className="w-4 h-4 mr-1" /> Voltar à lista</Button>
               <EditalCuradoriaDetail key={selecionado.id} edital={selecionado} onDirtyChange={acompanharAlteracoes} onPendingChange={acompanharGravacao} onStatusChange={manterVisivel} />
             </div>
           ) : listaView
         ) : (
-          <div className="grid grid-cols-[minmax(280px,380px)_1fr] gap-6 items-start">
+          <div id="ficha-curadoria" className="grid grid-cols-[minmax(280px,380px)_1fr] gap-6 items-start scroll-mt-4">
             <div className="max-h-[calc(100vh-120px)] overflow-y-auto pr-1 sticky top-4">{listaView}</div>
             {selecionado ? <EditalCuradoriaDetail key={selecionado.id} edital={selecionado} onDirtyChange={acompanharAlteracoes} onPendingChange={acompanharGravacao} onStatusChange={manterVisivel} />
               : <Placeholder title="Selecione um edital para revisar" text="Escolha um item na lista ao lado." />}

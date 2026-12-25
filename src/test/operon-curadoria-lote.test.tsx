@@ -1,0 +1,239 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import dados from "./fixtures/fila-lote-2026-12-25.json";
+import type { EditalRow } from "@/pages/editais/CuradoriaPage";
+import type { LinhaFicha } from "@/lib/operon-ficha-propostas";
+import {
+  analisarEdital, filaDoLote, marcacoesDoLote, NA_FILA, paresDuplicados, payloadArquivamento, payloadPublicacao, ressalvasDoLote, semelhancaTitulos,
+} from "@/lib/operon-curadoria-lote";
+import { cortado } from "@/lib/operon-ficha-propostas";
+import CuradoriaLote from "@/components/operon/CuradoriaLote";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Cópia dos editais não descartados e das propostas dos 36 rascunhos reais, consultada em 25/12/2026. Nenhum teste acessa o banco.
+const AGORA = new Date("2026-12-25T09:00:00Z").getTime();
+const mocks = vi.hoisted(() => ({ writes: [] as { table: string; payload: Record<string, unknown>; filtros: Record<string, unknown> }[], toast: vi.fn(), tabelas: {} as Record<string, { edital_id: string }[]>, simulando: false }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "curador1" } }) }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock("@/lib/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), useModoVisualizacao: () => mocks.simulando }));
+vi.mock("@/integrations/supabase/client", () => {
+  const consulta = (table: string) => {
+    const st = { upd: null as Record<string, unknown> | null, filtros: {} as Record<string, unknown> };
+    const b: Record<string, unknown> = {};
+    const mesmo = () => b;
+    Object.assign(b, {
+      select: mesmo, order: mesmo, limit: mesmo, range: mesmo, maybeSingle: mesmo,
+      in: (c: string, v: unknown) => { st.filtros[c] = v; return b; }, eq: (c: string, v: unknown) => { st.filtros[c] = v; return b; },
+      update: (p: Record<string, unknown>) => { st.upd = p; return b; },
+      then: (ok: (r: unknown) => unknown) => {
+        if (st.upd) { mocks.writes.push({ table, payload: st.upd, filtros: st.filtros }); return ok({ data: [{ id: st.filtros.id }], error: null }); }
+        const ids = st.filtros.edital_id as string[] | undefined;
+        return ok({ data: (mocks.tabelas[table] ?? []).filter(r => !ids || ids.includes(r.edital_id)), error: null });
+      },
+    });
+    return b;
+  };
+  return { supabase: { from: consulta, rpc: async () => ({ data: true, error: null }), functions: { invoke: vi.fn() } } };
+});
+
+const editais = (dados.editais as unknown as EditalRow[]).map(e => ({ ...e, oe_rodada: (dados.rodadas as unknown as { edital_id: string; ordem: number; abertura: string | null; prazo_fim: string | null }[]).filter(r => r.edital_id === e.id) })) as EditalRow[];
+const linhas: Record<string, LinhaFicha[]> = {};
+for (const l of dados.extracoes as unknown as LinhaFicha[]) (linhas[l.edital_id] ??= []).push(l);
+const fila = (decisoes = {}) => filaDoLote(editais, linhas, decisoes, AGORA);
+const achar = (slug: string, trecho: string) => editais.find(e => e.oe_fonte?.slug === slug && NA_FILA.includes(e.status_curadoria) && (e.numero === trecho || e.titulo.includes(trecho)))!;
+const analise = (f: ReturnType<typeof fila>, e: EditalRow) => f.analises.find(a => a.edital.id === e.id)!;
+
+describe("Curadoria em bloco: regras com os 36 rascunhos reais", () => {
+  it("classifica a fila pela situação vigente, e só rascunhos entram", () => {
+    const f = fila();
+    expect(f.analises).toHaveLength(36);
+    expect(f.analises.every(a => NA_FILA.includes(a.edital.status_curadoria))).toBe(true);
+    expect(Object.fromEntries(Object.entries(f.grupos).map(([g, v]) => [g, v.length]))).toEqual({ abertos: 5, julgamento: 4, encerrados: 0, pendencias: 27 });
+    expect(f.grupos.abertos.map(a => a.edital.oe_fonte?.slug).sort()).toEqual(["cnpq", "finep", "finep", "finep", "finep"]);
+    expect(f.grupos.julgamento.every(a => a.edital.oe_fonte?.slug === "fapes" && a.situacao === "em_julgamento")).toBe(true);
+  });
+
+  it("os seis encerrados da CONFAP têm rodada com prazo futuro: vão para pendências, não para arquivamento automático", () => {
+    const f = fila(), confap = f.analises.filter(a => a.edital.oe_fonte?.slug === "confap" && a.edital.situacao === "encerrado");
+    expect(confap).toHaveLength(6);
+    for (const a of confap) {
+      expect(a.grupo).toBe("pendencias");
+      expect(a.criticas.some(c => c.tema === "prazo" && /rodada com prazo futuro/.test(c.texto))).toBe(true);
+      expect(payloadArquivamento(a, "2026-12-25T09:00:00Z")).toEqual({ status_curadoria: "descartado" });
+      expect(() => payloadPublicacao(a, "2026-12-25T09:00:00Z", "curador1")).toThrow(/pendência crítica/);
+    }
+  });
+
+  it("aberto sem rodada e com prazo proposto já vencido não é tratado como aberto pronto", () => {
+    const a = analise(fila(), achar("capes", "16/2026"));
+    expect(a.grupo).toBe("pendencias");
+    expect(a.criticas.find(c => c.tema === "prazo")?.texto).toMatch(/05\/06\/2026\) já passou/);
+  });
+
+  it.each(fila().analises.map(a => [`${a.edital.oe_fonte?.slug} ${a.edital.numero} ${a.edital.titulo.slice(0, 40)}`, a] as const))("%s: preserva o que já está na ficha e nunca grava valor, datas ou JSON", (_n, a) => {
+    for (const [campo, valor] of Object.entries(a.campos)) {
+      expect((a.edital as unknown as Record<string, string | null>)[campo] ?? "").toBe("");
+      expect(valor).not.toMatch(/^[[{]|superado|sucessora_id/);
+      expect(cortado(valor)).toBe(false);
+    }
+    for (const [campo, valor] of Object.entries(a.substituicoes)) {
+      expect(cortado((a.edital as unknown as Record<string, string | null>)[campo])).toBe(true);
+      expect(a.edital.status_curadoria).toBe("rascunho");
+      expect(a.edital.verificado_em ?? null).toBeNull();
+      expect(cortado(valor)).toBe(false);
+    }
+    if (a.grupo !== "abertos" && a.grupo !== "julgamento") return;
+    const p = payloadPublicacao(a, "2026-12-25T09:00:00Z", "curador1") as Record<string, unknown>;
+    expect(p).toMatchObject({ status_curadoria: "publicado", verificado_por: "curador1" });
+    expect(Object.keys(p).filter(k => k.startsWith("valor_") || /rodada|prazo|situacao|areas/.test(k))).toEqual([]);
+  });
+
+  it("texto cortado do coletor é trocado pela proposta completa, com exceção do curador virando ressalva", () => {
+    const a = analise(fila(), achar("fapes", "26/2026"));
+    expect(a.grupo).toBe("julgamento");
+    expect(a.substituicoes.quem_pode).toBeTruthy();
+    expect((payloadPublicacao(a, "t", "u") as Record<string, unknown>).quem_pode).toBe(a.substituicoes.quem_pode);
+    expect(ressalvasDoLote(a)).toEqual([]);
+    const mantendo = payloadPublicacao(a, "t", "u", ["quem_pode"]) as Record<string, unknown>;
+    expect("quem_pode" in mantendo).toBe(false);
+    expect(ressalvasDoLote(a, ["quem_pode"]).join(" ")).toMatch(/Público elegível: o texto cortado/);
+    expect(marcacoesDoLote(a, ["quem_pode"]).some(m => m.campo === "quem_pode")).toBe(false);
+    expect(marcacoesDoLote(a).find(m => m.campo === "quem_pode")?.status).toBe("aprovado");
+  });
+
+  it("lacunas não bloqueiam e não inventam valor, data ou contrapartida", () => {
+    const a = analise(fila(), achar("finep", "FINEP-1057230"));
+    expect(a.grupo).toBe("abertos");
+    const s = Object.fromEntries(a.sintese.map(x => [x.chave, x]));
+    expect(s.recursos).toMatchObject({ origem: "lacuna" });
+    expect(s.recursos.texto).toMatch(/Nenhum valor é presumido/);
+    expect(s.valor.texto).toMatch(/Valor não informado/);
+    expect(s.prazo.texto).toBe("Inscrições até 14/01/2027");
+    const p = payloadPublicacao(a, "t", "u") as Record<string, unknown>;
+    expect("recursos" in p).toBe(false);
+  });
+
+  it("proposta superada ou em JSON nunca preenche a ficha", () => {
+    const e = achar("finep", "FINEP-1057230"), base = linhas[e.id];
+    const original = analisarEdital(e, base, AGORA).campos.quem_pode;
+    const superada = { ...base.find(l => l.campo === "quem_pode")!, id: "superada-1", created_at: "2026-12-25T08:59:00Z", valor: JSON.stringify({ conteudo: "TEXTO SUPERADO", superado: true, sucessora_id: base.find(l => l.campo === "quem_pode")!.id }) };
+    const a = analisarEdital(e, [superada, ...base], AGORA);
+    expect(a.campos.quem_pode).toBe(original);
+    expect(JSON.stringify(a.sintese)).not.toMatch(/TEXTO SUPERADO|sucessora_id/);
+  });
+
+  it("duplicidades FAPES × CONFAP ficam fora dos lotes até a decisão humana, e nada se publica duas vezes", () => {
+    const pares = paresDuplicados(editais);
+    expect(pares.map(p => p.confap.numero).sort()).toEqual(["112", "116", "117", "118", "119", "49"]);
+    expect(semelhancaTitulos("CHAMADA CONFAP BRASIL–ILLINOIS 2026", "Chamada do CONFAP para apoio complementar à MSCA (Intercâmbio de Pessoal) 2027")).toBeLessThan(0.5);
+    const f = fila(), bio = pares.find(p => p.confap.numero === "117")!, ramp = pares.find(p => p.confap.numero === "112")!;
+    for (const p of pares) for (const e of [p.fapes, p.confap].filter(e => NA_FILA.includes(e.status_curadoria)))
+      expect(analise(f, e).criticas.some(c => c.tema === "duplicidade")).toBe(true);
+    expect(ramp.fapes.status_curadoria).toBe("publicado");
+    expect(analise(f, ramp.confap).criticas.find(c => c.tema === "duplicidade")?.texto).toMatch(/já publicada/);
+
+    const decidido = fila({ [bio.chave]: bio.fapes.id });
+    expect(analise(decidido, bio.fapes).grupo).toBe("julgamento");
+    expect(analise(decidido, bio.confap).criticas.find(c => c.tema === "duplicidade")?.texto).toMatch(/não será publicado/);
+    expect(() => payloadPublicacao(analise(decidido, bio.confap), "t", "u")).toThrow();
+    // Manter o rascunho quando o equivalente já está publicado não libera a publicação.
+    expect(analise(fila({ [ramp.chave]: ramp.confap.id }), ramp.confap).criticas.some(c => /já publicada/.test(c.texto))).toBe(true);
+  });
+
+  it("aberto sem datas e sem prazo proposto exige aceite explícito (ressalva), sem data presumida", () => {
+    const horizon = paresDuplicados(editais).find(p => p.confap.numero === "49")!;
+    const a = analise(fila({ [horizon.chave]: horizon.fapes.id }), horizon.fapes);
+    expect(a.grupo).toBe("abertos");
+    expect(ressalvasDoLote(a).join(" ")).toMatch(/sem datas de inscrição/);
+    expect(a.sintese.find(s => s.chave === "prazo")?.texto).toMatch(/Prazo ainda não divulgado/);
+  });
+});
+
+describe("Curadoria em bloco: tela com escritas interceptadas", () => {
+  let host: HTMLDivElement, root: Root;
+  const abrir = vi.fn();
+  const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
+  const botao = (texto: RegExp) => [...document.body.querySelectorAll("button")].find(b => texto.test(b.textContent ?? ""))!;
+  const clicar = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+  // As abas do Radix trocam no mousedown, não no click.
+  const aba = async (nome: RegExp) => { const t = [...host.querySelectorAll('[role="tab"]')].find(x => nome.test(x.textContent ?? ""))!; await act(async () => { t.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); }); await esperar(); };
+  const montar = async (bloqueado = false) => {
+    await act(async () => { root.render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CuradoriaLote editais={editais} bloqueado={bloqueado} onAbrir={abrir} /></QueryClientProvider>); });
+    await esperar();
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(AGORA);
+    mocks.writes.length = 0; mocks.simulando = false; mocks.toast.mockClear(); abrir.mockClear();
+    mocks.tabelas = { oe_extracao: dados.extracoes as never, oe_documento: dados.documentos as never };
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  });
+  afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
+
+  it("abre com os quatro grupos e as duplicidades, sem gravar nada", async () => {
+    await montar();
+    const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
+    expect(abas).toEqual(["Abertos prontos 5", "Em julgamento 4", "Encerrados 0", "Pendências críticas 27", "Duplicidades 6"]);
+    expect(host.textContent).toMatch(/36 editais na fila/);
+    expect(mocks.writes).toEqual([]);
+  });
+
+  it("revisa e publica o lote de abertos só após a confirmação final, sem tocar em valores", async () => {
+    await montar();
+    await clicar(host.querySelector("#todos-abertos")!);
+    await clicar(botao(/Revisar lote \(5\)/));
+    expect(document.body.textContent).toMatch(/Síntese do lote: 5 editais/);
+    expect(document.body.querySelectorAll('[data-testid^="sintese-"]')).toHaveLength(5);
+    expect(document.body.textContent).not.toMatch(/sucessora_id|"superado"/);
+    expect(mocks.writes).toEqual([]);
+    await clicar(botao(/^Publicar 5 editais$/));
+    expect(mocks.writes).toEqual([]);
+    await clicar(botao(/^Publicar agora$/));
+    const editaisGravados = mocks.writes.filter(w => w.table === "oe_edital");
+    expect(editaisGravados).toHaveLength(5);
+    for (const w of editaisGravados) {
+      expect(w.payload).toMatchObject({ status_curadoria: "publicado", verificado_por: "curador1" });
+      expect(Object.keys(w.payload).some(k => k.startsWith("valor_"))).toBe(false);
+      expect(w.filtros.status_curadoria).toEqual(NA_FILA);
+    }
+    for (const w of mocks.writes.filter(w => w.table === "oe_extracao")) { expect(["aprovado", "editado"]).toContain(w.payload.status); expect(w.filtros.status).toBe("pendente"); }
+    expect(new Set(mocks.writes.map(w => w.table))).toEqual(new Set(["oe_edital", "oe_extracao"]));
+    expect(host.textContent).toMatch(/Resumo do último lote: 5 publicados/);
+  });
+
+  it("pendências não têm publicação em bloco; o arquivamento pede confirmação e não exclui", async () => {
+    await montar();
+    await aba(/Pendências/);
+    expect(botao(/Revisar lote/)).toBeUndefined();
+    const item = host.querySelector(`[data-testid="lote-item-${achar("confap", "52").id}"]`)!;
+    await clicar(item.querySelector('button[role="checkbox"]')!);
+    await clicar(botao(/Arquivar selecionados \(1\)/));
+    expect(document.body.textContent).toMatch(/Nenhum registro ou documento é excluído/);
+    expect(mocks.writes).toEqual([]);
+    await clicar(botao(/^Arquivar agora$/));
+    expect(mocks.writes).toEqual([{ table: "oe_edital", payload: { status_curadoria: "descartado" }, filtros: { id: achar("confap", "52").id, status_curadoria: NA_FILA } }]);
+  });
+
+  it("decisão de duplicidade libera só o registro mantido e não grava nada", async () => {
+    await montar();
+    await aba(/Duplicidades/);
+    const bio = paresDuplicados(editais).find(p => p.confap.numero === "117")!;
+    const par = host.querySelector(`[data-testid="par-${bio.chave}"]`)!;
+    expect(par.textContent).toMatch(/Aguarda decisão/);
+    await clicar(par.querySelector(`[id="${bio.chave}-${bio.fapes.id}"]`)!);
+    expect(par.textContent).toMatch(/Decidido nesta sessão/);
+    const abas = [...host.querySelectorAll('[role="tab"]')].map(t => t.textContent?.replace(/\s+/g, " ").trim());
+    expect(abas).toContain("Em julgamento 5");
+    expect(abas).toContain("Pendências críticas 26");
+    expect(mocks.writes).toEqual([]);
+  });
+
+  it("em Ver como ou com ficha aberta alterada, o lote fica somente leitura", async () => {
+    mocks.simulando = true;
+    await montar();
+    await clicar(host.querySelector("#todos-abertos")!);
+    expect(botao(/Revisar lote \(5\)/).disabled).toBe(true);
+    expect(host.textContent).toMatch(/somente leitura/);
+  });
+});
