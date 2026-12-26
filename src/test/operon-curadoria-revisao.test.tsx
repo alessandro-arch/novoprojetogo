@@ -140,6 +140,12 @@ describe("Curadoria atual: tela com o CNPq 22/2026 real", () => {
 
   it("publicar não grava decisão sobre propostas estruturadas nem sobre histórico superado", async () => {
     await abrir();
+    expect(botao("Aprovar e publicar")?.disabled).toBe(true);
+    // Explicit synthetic reviewer edit; not a correction of the real edital fixture.
+    const input = campo("campo-objetivo");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => { setter?.call(input, "Objetivo sintético completo e revisado nesta simulação."); input.dispatchEvent(new Event("input", { bubbles: true })); });
+    await esperar(() => expect(botao("Aprovar e publicar")?.disabled).toBe(false));
     await clicar("Aprovar e publicar");
     await esperar(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ status_curadoria: "publicado" })));
     const textuais = doEdital(cnpq22).linhas.filter(l => ["objetivo", "recursos", "quem_pode", "requisitos_ies", "contrapartida"].includes(l.campo) && !superadaNoJson(l));
