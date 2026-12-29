@@ -65,6 +65,28 @@ const open = async () => {
 beforeEach(() => { vi.clearAllMocks(); mocks.rows = [{ ...row }]; mocks.pending = null; });
 afterEach(async () => { await act(async () => root?.unmount()); qc?.clear(); document.body.innerHTML = ""; });
 
+describe("Prévia adaptativa na entrada real da curadoria", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("flag off: mantém a tela anterior sem prévia", async () => {
+    vi.stubEnv("VITE_OPERON_ADAPTIVE_REVIEW", "false");
+    await open();
+    expect(document.querySelector('[aria-label="Prévia local de ficha adaptativa"]')).toBeNull();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+  it("flag on: abre os valores registrados sem escrita, aprovação ou novo controle", async () => {
+    vi.stubEnv("VITE_OPERON_ADAPTIVE_REVIEW", "true");
+    await open();
+    const panel = document.querySelector('[aria-label="Prévia local de ficha adaptativa"]');
+    expect(panel?.textContent).toContain("Objetivo original");
+    expect(panel?.textContent).toContain("Registro atual (não validado nesta ficha)");
+    expect(panel?.textContent).toContain("Não informado.");
+    expect(panel?.querySelector("button,input,textarea,form,a")).toBeNull();
+    expect(panel?.querySelector("details")?.open).toBe(false);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(button("Aprovar e publicar")?.disabled).toBe(false);
+  });
+});
+
 describe("Publicação visível na curadoria", () => {
   it("inicia em Todos e mantém o edital selecionado e visível após publicar", async () => {
     await open();
