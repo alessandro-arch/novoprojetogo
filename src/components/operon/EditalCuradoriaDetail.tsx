@@ -28,6 +28,7 @@ import { gerarSugestoes, type CampoIA, type SugestoesIA } from "@/lib/operon-ia"
 import OperonIASugestao from "@/components/operon/OperonIASugestao";
 import OperonIARodadas from "@/components/operon/OperonIARodadas";
 import ValorCuradoria from "@/components/operon/ValorCuradoria";
+import AdaptiveCuradoriaPanel from "@/components/operon/AdaptiveCuradoriaPanel";
 import { confirmacaoAoPublicar, type EntradaValor } from "@/lib/operon-valores";
 import { cortado, extracoesDaCuradoria, ROTULO_STATUS, superadaNoJson, textoLegivel, type EditalFicha, type LinhaFicha, type RodadaFicha } from "@/lib/operon-ficha-propostas";
 import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
@@ -447,6 +448,8 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
           <p className="text-xs text-muted-foreground">Resumos feitos pela curadoria. Confirme no texto oficial do edital.</p>
         </CardContent>
       </Card>
+
+      <AdaptiveCuradoriaPanel edital={edital} />
 
       {(Object.keys(sugeridos).length > 0 || criticos.length > 0) && (
         <section aria-label="Propostas do Hermes" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
