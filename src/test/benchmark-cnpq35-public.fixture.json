@@ -1,0 +1,338 @@
+{
+  "ficha": {
+    "titulo": "Chamada CNPq nº 35/2026 – Desinformação Digital, Regulação e Responsabilização Social de Plataformas Digitais e Mercado Publicitário",
+    "numero": "35",
+    "ano": 2026,
+    "objetivo": "Financiar pesquisas que contribuam para a ciência, a tecnologia e a inovação no Brasil ao prevenir e enfrentar a desinformação, com investigação empírica das assimetrias informacionais, publicidade clandestina e violações de direitos; diagnóstico das normas e estudo da governança, moderação e responsabilidade social das plataformas; desenvolvimento de propostas de aperfeiçoamento regulatório para publicidade e marketing digital; e ações educativas e de comunicação científica para diferentes públicos. Cada proposta deve se enquadrar em uma única linha temática: I — marketing digital clandestino, mercado publicitário opaco e combate à desinformação; II — governança digital corporativa, transparência e responsabilidade social das plataformas.",
+    "resumo_tldr": "A chamada apoia até dez redes interinstitucionais brasileiras, cada proposta em uma das duas linhas: marketing digital clandestino e combate à desinformação, ou governança, transparência e responsabilidade social das plataformas. O orçamento é fixo de R$ 285 mil por rede, com previsão de cinco por linha, uma por região, sujeita a mérito e remanejamento das cotas vagas dentro da mesma linha. O núcleo exige três doutores de ICTs distintas da mesma região, com ICT principal que ofereça pós-graduação stricto sensu e pelo menos duas ICTs associadas. Propostas até 31/03/2027 às 23h59, horário de Brasília.",
+    "quem_pode": "O responsável pela proposta é pesquisador doutor, com Lattes atualizado, coordenador da rede e formalmente vinculado à ICT executora. Aposentados devem comprovar atividade acadêmico-científica e anuência institucional; vínculos sem emprego formal exigem documento oficial de concordância. Não pode haver inadimplência com o CNPq ou a administração pública federal. A rede reúne no mínimo três doutores de ICTs distintas localizadas na mesma região geográfica, incluindo a coordenação, e duas ICTs associadas à principal. A equipe complementar pode incluir pesquisadores ligados a ICTs, empresas privadas brasileiras, empresas públicas ou organizações da sociedade civil sem fins lucrativos. As instituições de pesquisa envolvidas devem estar cadastradas no diretório do CNPq. Instituições participantes e membros da equipe só podem ser indicados mediante anuências formais escritas obtidas previamente e mantidas sob guarda do coordenador.",
+    "requisitos_ies": "A executora é a ICT brasileira de vínculo formal do coordenador, pública ou privada sem fins lucrativos, cadastrada no CNPq, com sede e foro no País e finalidade institucional de pesquisa ou inovação. A ICT principal deve oferecer pós-graduação stricto sensu; a rede deve incluir pelo menos duas ICTs associadas, sendo o núcleo mínimo constituído por pesquisadores de ICTs distintas da mesma região, conforme a unidade institucional de vínculo. Outras empresas e OSCs podem integrar a equipe complementar por intermédio de pesquisadores; não se confundem com a ICT executora.",
+    "abrangencia": "nacional",
+    "recursos": "R$ 3 milhões de orçamento global, dos quais R$ 150 mil são reservados a despesas operacionais e R$ 2,85 milhões ao financiamento de dez redes de pesquisa. Cada projeto tem orçamento fixo de R$ 285 mil, composto de R$ 171 mil em bolsas, R$ 85.500 em custeio e R$ 28.500 em capital. A execução é de até 24 meses. São financiáveis material de consumo, serviços eventuais de terceiros, despesas acessórias de importação, passagens e diárias, equipamentos e material permanente e bibliográfico. Bolsas DTI-B/C, ITI-A, ATP-A/B e ADC-BC; pelo menos uma ITI-A e uma ADC-BC por projeto. Coordenador não pode ser bolsista. São previstas cinco redes em cada linha, uma por região, sujeitas a mérito e disponibilidade de propostas qualificadas e recomendadas; se houver vacância regional, o remanejamento ocorrerá dentro da mesma linha, observando a ordem Norte, Nordeste, Centro-Oeste, Sul e Sudeste e a classificação na região beneficiária. O Plano de Bolsas deve identificar, para cada bolsa solicitada, modalidade e nível, quantidade de mensalidades, perfil do bolsista, atividades previstas e vínculo com objetivos, metas e produtos do projeto.",
+    "valor_total_reais": 3000000,
+    "valor_tipo": "total",
+    "contrapartida": "A instituição executora assume como contrapartida obrigatória as despesas correntes de rotina, como serviços de utilidade, e as obras civis; instalações e adaptações indispensáveis aos equipamentos poderão ser justificadas no orçamento da proposta. Não foi estabelecido percentual nem montante mínimo específico de contrapartida.",
+    "areas": [
+      "Desinformação",
+      "Publicidade e marketing digital",
+      "Governança e regulação de plataformas digitais",
+      "Transparência e responsabilidade social"
+    ],
+    "publicado_em": "2026-12-15",
+    "url_oficial": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/chamada-publica-cnpq-N-35-2026"
+  },
+  "extracoes": {
+    "objetivo": {
+      "valor": "Financiar pesquisas que contribuam para a ciência, a tecnologia e a inovação no Brasil ao prevenir e enfrentar a desinformação, com investigação empírica das assimetrias informacionais, publicidade clandestina e violações de direitos; diagnóstico das normas e estudo da governança, moderação e responsabilidade social das plataformas; desenvolvimento de propostas de aperfeiçoamento regulatório para publicidade e marketing digital; e ações educativas e de comunicação científica para diferentes públicos. Cada proposta deve se enquadrar em uma única linha temática: I — marketing digital clandestino, mercado publicitário opaco e combate à desinformação; II — governança digital corporativa, transparência e responsabilidade social das plataformas.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            1,
+            2
+          ],
+          "itens": [
+            "1",
+            "1.1"
+          ]
+        },
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            2,
+            3
+          ],
+          "itens": [
+            "1.3(a)-(b)"
+          ]
+        }
+      ]
+    },
+    "resumo_tldr": {
+      "valor": "A chamada apoia até dez redes interinstitucionais brasileiras, cada proposta em uma das duas linhas: marketing digital clandestino e combate à desinformação, ou governança, transparência e responsabilidade social das plataformas. O orçamento é fixo de R$ 285 mil por rede, com previsão de cinco por linha, uma por região, sujeita a mérito e remanejamento das cotas vagas dentro da mesma linha. O núcleo exige três doutores de ICTs distintas da mesma região, com ICT principal que ofereça pós-graduação stricto sensu e pelo menos duas ICTs associadas. Propostas até 31/03/2027 às 23h59, horário de Brasília.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            1,
+            2,
+            3,
+            5,
+            8
+          ],
+          "itens": [
+            "1",
+            "1.2",
+            "1.3",
+            "2",
+            "4.2",
+            "6.2"
+          ]
+        },
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            2,
+            3,
+            5
+          ],
+          "itens": [
+            "1.3",
+            "4.2",
+            "4.2.1"
+          ]
+        }
+      ]
+    },
+    "quem_pode": {
+      "valor": "O responsável pela proposta é pesquisador doutor, com Lattes atualizado, coordenador da rede e formalmente vinculado à ICT executora. Aposentados devem comprovar atividade acadêmico-científica e anuência institucional; vínculos sem emprego formal exigem documento oficial de concordância. Não pode haver inadimplência com o CNPq ou a administração pública federal. A rede reúne no mínimo três doutores de ICTs distintas localizadas na mesma região geográfica, incluindo a coordenação, e duas ICTs associadas à principal. A equipe complementar pode incluir pesquisadores ligados a ICTs, empresas privadas brasileiras, empresas públicas ou organizações da sociedade civil sem fins lucrativos. As instituições de pesquisa envolvidas devem estar cadastradas no diretório do CNPq. Instituições participantes e membros da equipe só podem ser indicados mediante anuências formais escritas obtidas previamente e mantidas sob guarda do coordenador.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            2,
+            3,
+            4,
+            9
+          ],
+          "itens": [
+            "1.2",
+            "3.2",
+            "3.3",
+            "6.4",
+            "6.5.2"
+          ]
+        },
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            9
+          ],
+          "itens": [
+            "6.5.2"
+          ]
+        }
+      ]
+    },
+    "requisitos_ies": {
+      "valor": "A executora é a ICT brasileira de vínculo formal do coordenador, pública ou privada sem fins lucrativos, cadastrada no CNPq, com sede e foro no País e finalidade institucional de pesquisa ou inovação. A ICT principal deve oferecer pós-graduação stricto sensu; a rede deve incluir pelo menos duas ICTs associadas, sendo o núcleo mínimo constituído por pesquisadores de ICTs distintas da mesma região, conforme a unidade institucional de vínculo. Outras empresas e OSCs podem integrar a equipe complementar por intermédio de pesquisadores; não se confundem com a ICT executora.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            2,
+            4,
+            9
+          ],
+          "itens": [
+            "1.2",
+            "3.3",
+            "6.4"
+          ]
+        }
+      ]
+    },
+    "abrangencia": {
+      "valor": "nacional",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            2,
+            5
+          ],
+          "itens": [
+            "1.2(a)",
+            "4.2",
+            "4.2.1"
+          ]
+        }
+      ]
+    },
+    "recursos": {
+      "valor": "R$ 3 milhões de orçamento global, dos quais R$ 150 mil são reservados a despesas operacionais e R$ 2,85 milhões ao financiamento de dez redes de pesquisa. Cada projeto tem orçamento fixo de R$ 285 mil, composto de R$ 171 mil em bolsas, R$ 85.500 em custeio e R$ 28.500 em capital. A execução é de até 24 meses. São financiáveis material de consumo, serviços eventuais de terceiros, despesas acessórias de importação, passagens e diárias, equipamentos e material permanente e bibliográfico. Bolsas DTI-B/C, ITI-A, ATP-A/B e ADC-BC; pelo menos uma ITI-A e uma ADC-BC por projeto. Coordenador não pode ser bolsista. São previstas cinco redes em cada linha, uma por região, sujeitas a mérito e disponibilidade de propostas qualificadas e recomendadas; se houver vacância regional, o remanejamento ocorrerá dentro da mesma linha, observando a ordem Norte, Nordeste, Centro-Oeste, Sul e Sudeste e a classificação na região beneficiária. O Plano de Bolsas deve identificar, para cada bolsa solicitada, modalidade e nível, quantidade de mensalidades, perfil do bolsista, atividades previstas e vínculo com objetivos, metas e produtos do projeto.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            4,
+            5,
+            6,
+            7,
+            13
+          ],
+          "itens": [
+            "4.1",
+            "4.2",
+            "5.1",
+            "5.2",
+            "5.3",
+            "10.3"
+          ]
+        },
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            5
+          ],
+          "itens": [
+            "4.2",
+            "4.2.1"
+          ]
+        },
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            6
+          ],
+          "itens": [
+            "5.1.7"
+          ]
+        }
+      ]
+    },
+    "valor_total": {
+      "valor": 3000000,
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            4
+          ],
+          "itens": [
+            "4.1"
+          ]
+        }
+      ]
+    },
+    "contrapartida": {
+      "valor": "A instituição executora assume como contrapartida obrigatória as despesas correntes de rotina, como serviços de utilidade, e as obras civis; instalações e adaptações indispensáveis aos equipamentos poderão ser justificadas no orçamento da proposta. Não foi estabelecido percentual nem montante mínimo específico de contrapartida.",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            7
+          ],
+          "itens": [
+            "5.5(b)",
+            "5.5(e)",
+            "5.5.1"
+          ]
+        }
+      ]
+    },
+    "areas": {
+      "valor": [
+        "Desinformação",
+        "Publicidade e marketing digital",
+        "Governança e regulação de plataformas digitais",
+        "Transparência e responsabilidade social"
+      ],
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            1,
+            2,
+            3
+          ],
+          "itens": [
+            "1",
+            "1.1",
+            "1.3"
+          ]
+        }
+      ]
+    },
+    "publicado_em": {
+      "valor": "2026-12-15",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            3
+          ],
+          "itens": [
+            "2"
+          ]
+        }
+      ]
+    },
+    "prazo_submissao": {
+      "valor": "2027-03-31T23:59:00-03:00",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            3,
+            8
+          ],
+          "itens": [
+            "2",
+            "6.2"
+          ]
+        }
+      ]
+    },
+    "hora_limite_sugerida": {
+      "valor": "23:59",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            3,
+            8
+          ],
+          "itens": [
+            "2",
+            "6.2"
+          ]
+        }
+      ]
+    },
+    "prazo_resultado_preliminar": {
+      "valor": "2027-05-31",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            3
+          ],
+          "itens": [
+            "2"
+          ]
+        }
+      ]
+    },
+    "prazo_recurso": {
+      "valor": "2027-06-10",
+      "status": "pendente",
+      "evidencias": [
+        {
+          "fonte": "https://www.gov.br/cnpq/pt-br/chamadas/todas-as-chamadas/chamadas-2026/chamada-no-35-2026/Chamada_35_2026.pdf",
+          "paginas": [
+            3,
+            13
+          ],
+          "itens": [
+            "2",
+            "8.1"
+          ]
+        }
+      ]
+    }
+  }
+}
