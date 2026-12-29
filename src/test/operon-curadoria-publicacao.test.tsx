@@ -5,10 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CuradoriaPage from "@/pages/editais/CuradoriaPage";
 
-const mocks = vi.hoisted(() => ({ rows: [] as any[], update: vi.fn(), toast: vi.fn(), pending: null as null | ((result: any) => void) }));
+const mocks = vi.hoisted(() => ({ mobile: false, rows: [] as any[], update: vi.fn(), toast: vi.fn(), pending: null as null | ((result: any) => void) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "curador", email: "curador@example.org", user_metadata: { full_name: "Curador" } } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mocks.mobile }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => ({
     select: () => {
@@ -62,8 +62,48 @@ const open = async () => {
   await act(async () => edital.click());
   await waitFor(() => expect(button("Aprovar e publicar")?.disabled).toBe(false));
 };
-beforeEach(() => { vi.clearAllMocks(); mocks.rows = [{ ...row }]; mocks.pending = null; });
+beforeEach(() => { vi.clearAllMocks(); mocks.rows = [{ ...row }]; mocks.pending = null; mocks.mobile = false; });
 afterEach(async () => { await act(async () => root?.unmount()); qc?.clear(); document.body.innerHTML = ""; });
+
+describe("Consulta adaptativa na entrada real da curadoria", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  for (const mobile of [false, true]) {
+    it(`${mobile ? "mobile" : "desktop"}: consulta fechada por padrão, revela somente valores registrados sem escrita`, async () => {
+      mocks.mobile = mobile;
+      vi.stubEnv("VITE_OPERON_ADAPTIVE_REVIEW", "false");
+      await open();
+      const panel = document.querySelector<HTMLDetailsElement>('details[aria-label="Consulta adaptativa: dados registrados"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.open).toBe(false);
+      const summary = panel?.querySelector("summary");
+      expect(summary?.textContent).toContain("Consultar dados registrados (somente leitura)");
+      expect(panel?.querySelector("button,input,textarea,form,a")).toBeNull();
+      expect(mocks.update).not.toHaveBeenCalled();
+
+      await act(async () => summary?.click());
+      expect(panel?.open).toBe(true);
+      expect(panel?.textContent).toContain("Dados atuais do cadastro, não verificados neste painel");
+      expect(panel?.textContent).toContain("Objetivo original");
+      expect(panel?.textContent).toContain("Registro atual (não validado nesta ficha)");
+      expect(panel?.textContent).toContain("Não informado.");
+      expect(panel?.querySelector("details")?.open).toBe(false);
+      expect(mocks.update).not.toHaveBeenCalled();
+
+      const input = [...document.querySelectorAll("textarea")].find(e => e.value === "Objetivo original");
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      if (!input || !setter) throw new Error("Missing normal editable objective");
+      await act(async () => { setter.call(input, "Alteração não salva"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+      expect(input.value).toBe("Alteração não salva");
+      expect(panel?.textContent).toContain("Objetivo original");
+      expect(panel?.textContent).not.toContain("Alteração não salva");
+      await act(async () => summary?.click());
+      expect(panel?.open).toBe(false);
+      expect(input.value).toBe("Alteração não salva");
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(button("Aprovar e publicar")).toBeDefined();
+    });
+  }
+});
 
 describe("Publicação visível na curadoria", () => {
   it("inicia em Todos e mantém o edital selecionado e visível após publicar", async () => {
