@@ -93,3 +93,16 @@ Deno.test("todas as áreas exige apoio no texto; data de carimbo não vira prazo
   assert(conferirResposta(JSON.stringify({ rodadas: r(rodada, "Data limite para submissão 24/02/2027") }), "Data limite para submissão: 24/02/2027", ["rodadas"]).rodadas.estado === "preenchido");
   assert(conferir({ recursos: r("Item a; [...] item b.", "Valor global de R$ 5.000.000,00") }).recursos.estado === "falhou");
 });
+Deno.test("valor de cada proposta ou de cada chamada nunca vira o total do edital", () => {
+  const campos: ("valor_total_reais" | "valor_tipo")[] = ["valor_total_reais", "valor_tipo"];
+  const vazio = JSON.stringify({ valor_total_reais: r(null, null, false), valor_tipo: r(null, null, false) });
+  const minimo = "O valor total solicitado à Finep em cada proposta deverá se enquadrar no mínimo de R$ 5.000.000,00 e no máximo de R$ 15.000.000,00.";
+  assert(conferirResposta(vazio, minimo, campos).valor_total_reais.estado === "nao_consta");
+  const limite = "No âmbito desta Seleção Pública serão comprometidos recursos não reembolsáveis do FNDCT até o limite de R$ 120.000.000,00.";
+  const achado = conferirResposta(vazio, `${minimo} ${limite}`, campos);
+  assert(achado.valor_total_reais.valor === "120000000.00" && achado.valor_tipo.valor === "estimado");
+  const cada = "Cada chamada será apoiada com valor de financiamento para os 15 (quinze) projetos de até R$ 21.011.779,80.";
+  const ia = (tipo: string) => JSON.stringify({ valor_total_reais: r("21011779.80", cada), valor_tipo: r(tipo, cada) });
+  assert(conferirResposta(ia("total"), cada, campos).valor_total_reais.estado === "falhou" && conferirResposta(ia("total"), cada, campos).valor_tipo.estado === "falhou");
+  assert(conferirResposta(ia("por_agencia"), cada, campos).valor_total_reais.estado === "preenchido");
+});
