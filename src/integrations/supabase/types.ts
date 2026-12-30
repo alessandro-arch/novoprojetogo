@@ -4272,9 +4272,10 @@ export type Database = {
         Returns: boolean
       }
       list_fomento_users: {
-        Args: Record<PropertyKey, never>
+        Args: { _org_id?: string }
         Returns: {
           email: string
+          fomento_org_id: string
           fomento_role: string
           full_name: string
           user_id: string
@@ -4385,7 +4386,7 @@ export type Database = {
         Returns: undefined
       }
       set_fomento_role: {
-        Args: { _role: string; _target_user_id: string }
+        Args: { _org_id?: string; _role: string; _target_user_id: string }
         Returns: undefined
       }
       staff_email_domain_ok: {

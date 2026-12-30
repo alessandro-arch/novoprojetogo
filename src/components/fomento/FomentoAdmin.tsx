@@ -109,7 +109,8 @@ const FomentoAdmin = () => {
         toast({ title: "Usuário já possui acesso ao Fomento.", variant: "destructive" });
         return;
       }
-      await supabase.rpc("set_fomento_role", { _target_user_id: profile.user_id, _role: inviteRole });
+      const { error: erroPapel } = await supabase.rpc("set_fomento_role", { _target_user_id: profile.user_id, _role: inviteRole, ...(fomentoOrgId ? { _org_id: fomentoOrgId } : {}) });
+      if (erroPapel) throw erroPapel;
       queryClient.invalidateQueries({ queryKey: ["fomento-users"] });
       toast({ title: `Usuário adicionado como ${inviteRole}.` });
       setInviteEmail("");

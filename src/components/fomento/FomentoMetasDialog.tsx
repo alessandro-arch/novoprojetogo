@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento, semTrocarOrigem } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -44,8 +45,10 @@ const FomentoMetasDialog = ({ open, onOpenChange, ano, current }: Props) => {
 
   const save = useMutation({
     mutationFn: async () => {
+      const orgId = current?.id ? fomentoOrgId : await resolverOrgFomento(fomentoOrgId);
+      if (!current?.id && !orgId) throw new Error(AVISO_SEM_INSTITUICAO);
       const payload = {
-        organization_id: fomentoOrgId,
+        organization_id: orgId,
         ano,
         meta_captacao: Number(captacao) || 0,
         meta_projetos: Number(projetos) || 0,
@@ -54,7 +57,7 @@ const FomentoMetasDialog = ({ open, onOpenChange, ano, current }: Props) => {
         created_by: user?.id ?? null,
       };
       if (current?.id) {
-        const { error } = await supabase.from("fomento_metas" as any).update(payload).eq("id", current.id);
+        const { error } = await supabase.from("fomento_metas" as any).update(semTrocarOrigem(payload)).eq("id", current.id);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("fomento_metas" as any).insert(payload);

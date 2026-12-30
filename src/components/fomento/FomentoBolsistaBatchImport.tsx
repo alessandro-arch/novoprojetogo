@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -101,12 +102,7 @@ const FomentoBolsistaBatchImport = ({ onBack }: Props) => {
   const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(fomentoOrgId);
 
   useEffect(() => {
-    if (fomentoOrgId) { setEffectiveOrgId(fomentoOrgId); return; }
-    const fetchOrg = async () => {
-      const { data } = await supabase.from("fomento_organizations").select("id").limit(1).single();
-      if (data) setEffectiveOrgId(data.id);
-    };
-    fetchOrg();
+    resolverOrgFomento(fomentoOrgId).then(setEffectiveOrgId);
   }, [fomentoOrgId]);
 
   const addFiles = (incoming: FileList | File[]) => {
@@ -247,6 +243,7 @@ const FomentoBolsistaBatchImport = ({ onBack }: Props) => {
 
   const handleSave = async () => {
     if (!saveable.length) { toast({ title: "Nenhum bolsista válido selecionado.", variant: "destructive" }); return; }
+    if (!effectiveOrgId) { toast({ title: AVISO_SEM_INSTITUICAO, variant: "destructive" }); return; }
     setSaving(true);
     let saved = 0;
     try {

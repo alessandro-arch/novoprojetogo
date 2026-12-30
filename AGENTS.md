@@ -31,3 +31,4 @@
 - SD first access re-sends confirmation only for never-confirmed, never-used accounts with the same institutional e-mail (`canResendUnconfirmedSignup`); unblocks abandoned sign-ups.
 - SD requesters: `sd_students`, `sd_faculty`, `sd_staff` (kind `tecnico`, department not program); `sd_me` resolves all three so one request flow serves all.
 - Operon v2.2: owner-run SQL in docs/operon-v2.2 guards atomic decisions; no B/C.
+- ProjetoGO Fomento tenant = `profiles.fomento_org_id`; every `fomento_*` policy and the `fomento-docs` bucket go through `fomento_acessa_org`/`fomento_acessa_projeto`, so new tables must use them, never the role-only `has_fomento_*` helpers. Edits never resend `organization_id` (`semTrocarOrigem`). Test with `supabase/tests/fomento_isolamento/rodar.sh`, never against Supabase.
