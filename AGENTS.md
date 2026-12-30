@@ -32,3 +32,4 @@
 - SD requesters: `sd_students`, `sd_faculty`, `sd_staff` (kind `tecnico`, department not program); `sd_me` resolves all three so one request flow serves all.
 - Operon v2.2: owner-run SQL in docs/operon-v2.2 guards atomic decisions; no B/C.
 - Operon matching terms: `oe_edital.palavras_chave` holds only topics stated in the call (searchable in the portal) and `termos_proximos` holds curator-chosen related topics (matching only, never search); both are edited in curation outside the Hermes suggestion flow.
+- Operon auto-fill: `operon-ia-extrair` stage `preencher` reads only documents chosen by documentos.ts, writes empty queue fields with checked excerpts, and leaves published records as `proposto` in `oe_preenchimento` until block approval; the collector enters only through `x-operon-coletor`.

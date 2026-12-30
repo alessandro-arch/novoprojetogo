@@ -17,6 +17,7 @@ import AdminReturnLink from "@/components/admin/AdminReturnLink";
 import IndicadoresUsuarios from "@/components/operon/IndicadoresUsuarios";
 import EditalCuradoriaDetail from "@/components/operon/EditalCuradoriaDetail";
 import CuradoriaLote from "@/components/operon/CuradoriaLote";
+import HomologacaoLote from "@/components/operon/HomologacaoLote";
 import FonteBadge from "@/components/operon/FonteBadge";
 import AbrangenciaBadge, { ABRANGENCIAS, correspondeAbrangencia } from "@/components/operon/AbrangenciaBadge";
 import type { Tables } from "@/integrations/supabase/types";
@@ -241,6 +242,8 @@ const CuradoriaPage = () => {
     </div>
   );
 
+  const abrirFicha = (id: string) => mudar(() => { setSelId(id); requestAnimationFrame(() => document.getElementById("ficha-curadoria")?.scrollIntoView({ block: "start" })); });
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card">
@@ -272,8 +275,13 @@ const CuradoriaPage = () => {
         <IndicadoresUsuarios />
 
         {!listaQ.isLoading && !listaQ.isError && (
-          <CuradoriaLote editais={listaQ.data ?? []} bloqueado={dirty || saving}
-            onAbrir={(id) => mudar(() => { setSelId(id); requestAnimationFrame(() => document.getElementById("ficha-curadoria")?.scrollIntoView({ block: "start" })); })} />
+          <>
+            <HomologacaoLote editais={listaQ.data ?? []} bloqueado={dirty || saving} onAbrir={abrirFicha} />
+            <details>
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">Arquivar encerrados, duplicidades e análise por grupo</summary>
+              <div className="mt-2"><CuradoriaLote editais={listaQ.data ?? []} bloqueado={dirty || saving} onAbrir={abrirFicha} /></div>
+            </details>
+          </>
         )}
 
         <Tabs value={status} onValueChange={(valor) => mudar(() => { setStatus(valor); setSelId(null); })}>
