@@ -4,7 +4,7 @@ import { z } from "npm:zod@3.25.76";
 import { BodySchema, DEFAULT_MODEL, FALLBACK_MODEL, MAX_PDF_BYTES, ExtractionError, callOpenRouter,
   requireCurator, collectPDFText, generateWithFallback, eligibleProposals, publicIP, trustedPDFUrl, type Proposals } from "./core.ts";
 import { escolherDocumentos, type Documento } from "./documentos.ts";
-import { camposFaltantes, coletorAutorizado, conferirResposta, dividir, juntarFontes, montarGravacao, montarPedido, NA_FILA, type Ficha, type Resultado } from "./preencher.ts";
+import { camposFaltantes, coletorAutorizado, conferirResposta, dividir, juntarFontes, montarGravacao, montarPedido, NA_FILA, textoLegivel, type Ficha, type Resultado } from "./preencher.ts";
 import { FINEP_ORIGIN, finepChamadaId, resolverPDFFinep, type FinepRequest } from "./finep.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -138,7 +138,11 @@ Deno.serve(async req => {
       const alvos = chamadaFinep || !escolhidos.length ? [{ id: undefined, titulo: "Edital" }]
         : escolhidos.map(x => ({ id: x.documento.id as string | undefined, titulo: `${x.papel} ${x.documento.rotulo?.slice(0, 120) ?? ""}`.trim() }));
       const lidos = await Promise.all(alvos.map(async (alvo, i) => {
-        try { return { titulo: alvo.titulo, texto: await ler(alvo.id) }; }
+        try {
+          const texto = await ler(alvo.id);
+          if (!textoLegivel(texto)) throw new ExtractionError(422, "O PDF abre na tela, mas o texto dele chega embaralhado ou vazio. Preencha esta ficha à mão.");
+          return { titulo: alvo.titulo, texto };
+        }
         catch (e) { if (i === 0) throw e; avisos.push(`Documento não lido: ${alvo.titulo}.`); if (alvo.titulo.startsWith("retificacao")) semRetificacao = true; return null; }
       }));
       const partes = lidos.filter((x): x is { titulo: string; texto: string } => x !== null);
