@@ -33,7 +33,7 @@ import { confirmacaoAoPublicar, type EntradaValor } from "@/lib/operon-valores";
 import { cortado, extracoesDaCuradoria, ROTULO_STATUS, superadaNoJson, textoLegivel, type EditalFicha, type LinhaFicha, type RodadaFicha } from "@/lib/operon-ficha-propostas";
 import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
 import { urlSegura } from "@/lib/operon-propostas-elegibilidade";
-import { juntarTermos, separarTermos } from "@/lib/operon-termos";
+import { juntarTermos, separarTermos, faltamParaBusca } from "@/lib/operon-termos";
 
 type Campo = "objetivo" | "recursos" | "quem_pode" | "requisitos_ies" | "contrapartida" | "areas";
 const CAMPOS: { key: Campo; label: string }[] = [
@@ -257,6 +257,8 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
     areas: form.areas.split(",").map((s) => s.trim()).filter(Boolean),
     ...(temTermos ? { palavras_chave: separarTermos(termos.palavras_chave), termos_proximos: separarTermos(termos.termos_proximos) } : {}),
   });
+
+  const faltamBusca = temTermos ? faltamParaBusca({ areas: form.areas.split(","), palavras_chave: separarTermos(termos.palavras_chave), termos_proximos: separarTermos(termos.termos_proximos) }) : [];
 
   const invalidar = () => {
     ["oe-editais", "oe-contadores", "oe-extracoes", "oe-eventos", "oe-rodadas", "oe-portal-painel", "oe-portal-ficha"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
@@ -694,7 +696,8 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
         {acompanhamentoConfirmado(edital) && <span className="w-full text-sm text-muted-foreground">Acompanhamento CONFAP confirmado: fora do trabalho pendente; publicação e arquivamento não autorizados.</span>}
         {dirty && <span className="w-full text-sm text-warning-foreground" role="status">Alterações não salvas</span>}
         {pendentes.length > 0 && <span className="w-full text-sm text-muted-foreground" role="status">{pendentes.length === 1 ? "1 sugestão do Hermes ainda não revisada fica fora do salvamento." : `${pendentes.length} sugestões do Hermes ainda não revisadas ficam fora do salvamento.`}</span>}
-        <Button variant={publicado && !dirty ? "outline" : "default"} disabled={acompanhamentoConfirmado(edital) || busy || sugestoesPendentes || (publicado ? !dirty : rodadasQ.isLoading || rodadasQ.isError)} onClick={() => {
+        {faltamBusca.length > 0 && !acompanhamentoConfirmado(edital) && <span className="w-full text-sm text-warning-foreground" role="status">Para publicar, preencha: {faltamBusca.join(", ")}.</span>}
+        <Button variant={publicado && !dirty ? "outline" : "default"} disabled={faltamBusca.length > 0 || acompanhamentoConfirmado(edital) || busy || sugestoesPendentes || (publicado ? !dirty : rodadasQ.isLoading || rodadasQ.isError)} onClick={() => {
           if (publicado) { mut.mutate("salvar_publicado"); return; }
           if (exigeConfirmacaoSemRodadas(edital.situacao, rodadasQ.data ?? [])) setConfirmarPublicacao(true);
           else mut.mutate("publicar");

@@ -26,6 +26,7 @@ import {
   filaDoLote, marcacoesDoLote, NA_FILA, PAPEL_FONTE, payloadArquivamento, payloadPublicacao, podeArquivarEmLote, podePublicarEmLote, principalDoPar, ressalvasDoLote,
   ROTULO_GRUPO, ROTULO_ORIGEM, ROTULO_TEMA, type AnaliseLote, type DecisoesPares, type GrupoFila,
 } from "@/lib/operon-curadoria-lote";
+import { faltamParaBusca } from "@/lib/operon-termos";
 
 type Aba = GrupoFila | "duplicidades" | "proximo";
 const GRUPOS: GrupoFila[] = ["abertos", "julgamento", "encerrados", "pendencias"];
@@ -155,6 +156,7 @@ const CuradoriaLote = ({ editais, bloqueado, onAbrir }: { editais: EditalRow[]; 
           </div>
           <p className="break-words text-sm font-medium text-foreground">{e.titulo}</p>
           {acompanhamentoConfirmado(e) && <p className="text-sm text-muted-foreground">Fora do trabalho pendente, inclusive após recarregar. Sem publicação ou arquivamento; cronogramas, fontes e coletores preservados.</p>}
+          {publica && NA_FILA.includes(e.status_curadoria) && faltamParaBusca(e).length > 0 && <p className="text-sm text-muted-foreground">Para publicar, preencha na ficha: {faltamParaBusca(e).join(", ")}.</p>}
           {a.grupo === "pendencias" ? (
             <ul className="space-y-1">
               {a.criticas.map((c, i) => <li key={i} className="flex gap-2 text-sm text-foreground"><Badge variant="destructive" className="h-fit shrink-0">{ROTULO_TEMA[c.tema]}</Badge><span className="min-w-0 break-words">{c.texto}</span></li>)}

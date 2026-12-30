@@ -2,6 +2,7 @@
 // e o que seria gravado. Regras puras: nada aqui grava, publica ou arquiva.
 import { fmtData, rodadaVigente, situacaoEdital, type EditalRow } from "@/pages/editais/CuradoriaPage";
 import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "./operon-curadoria-revisao";
+import { faltamParaBusca } from "./operon-termos";
 import { cortado, dataProposta, textoLegivel, valorDaLinha, type EditalFicha, type LinhaFicha, type RodadaFicha } from "./operon-ficha-propostas";
 import { acompanhamentoConfirmado, transicaoCuradoria } from "./operon-curadoria-state";
 import { entradaDoEdital, numeroValor, situacaoValor, textoValor, validarValor } from "./operon-valores";
@@ -226,12 +227,14 @@ export function filaDoLote(editais: EditalRow[], linhasPorEdital: Record<string,
   return { analises, pares, grupos, paresSemDecisao: pares.filter(p => !decisoes[p.chave]).length };
 }
 
-export const podePublicarEmLote = (a: AnaliseLote) => !acompanhamentoConfirmado(a.edital) && (a.grupo === "abertos" || a.grupo === "julgamento") && NA_FILA.includes(a.edital.status_curadoria);
+export const podePublicarEmLote = (a: AnaliseLote) => !acompanhamentoConfirmado(a.edital) && !faltamParaBusca(a.edital).length && (a.grupo === "abertos" || a.grupo === "julgamento") && NA_FILA.includes(a.edital.status_curadoria);
 export const podeArquivarEmLote = (a: AnaliseLote) => !acompanhamentoConfirmado(a.edital) && (a.grupo === "encerrados" || a.grupo === "pendencias") && NA_FILA.includes(a.edital.status_curadoria);
 
 /** Só campos vazios com sugestão válida e a transição de publicação. Nunca valor, datas de rodada ou decisões estruturadas. */
 export function payloadPublicacao(a: AnaliseLote, agora: string, userId?: string, manterCortados: CampoRevisao[] = []) {
   if (acompanhamentoConfirmado(a.edital)) throw new Error("CONFAP em acompanhamento confirmado: não é publicado nem trabalho pendente.");
+  const faltam = faltamParaBusca(a.edital);
+  if (faltam.length) throw new Error(`Para publicar, preencha na ficha: ${faltam.join(", ")}.`);
   if (!podePublicarEmLote(a)) throw new Error(a.grupo === "complementares" ? "Fonte complementar de uma oportunidade única: não é publicada separadamente." : "Este edital tem pendência crítica e não pode ser publicado em lote.");
   const trocas = Object.fromEntries(Object.entries(a.substituicoes).filter(([c]) => !manterCortados.includes(c as CampoRevisao)));
   const campos = { ...a.campos, ...trocas } as Partial<Record<CampoRevisao, string>>;
