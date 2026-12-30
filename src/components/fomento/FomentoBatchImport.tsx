@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,12 +125,7 @@ const FomentoBatchImport = ({ onBack }: Props) => {
   const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(fomentoOrgId);
 
   useEffect(() => {
-    if (fomentoOrgId) { setEffectiveOrgId(fomentoOrgId); return; }
-    const fetch = async () => {
-      const { data } = await supabase.from("fomento_organizations").select("id").limit(1).single();
-      if (data) setEffectiveOrgId(data.id);
-    };
-    fetch();
+    resolverOrgFomento(fomentoOrgId).then(setEffectiveOrgId);
   }, [fomentoOrgId]);
 
   // File handling
@@ -283,6 +279,7 @@ const FomentoBatchImport = ({ onBack }: Props) => {
 
   const handleSave = async () => {
     if (!saveable.length) { toast({ title: "Nenhum projeto válido selecionado.", variant: "destructive" }); return; }
+    if (!effectiveOrgId) { toast({ title: AVISO_SEM_INSTITUICAO, variant: "destructive" }); return; }
     setSaving(true);
     let saved = 0;
     try {

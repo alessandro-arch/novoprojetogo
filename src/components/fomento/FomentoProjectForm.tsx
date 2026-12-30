@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento, semTrocarOrigem } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -157,20 +158,11 @@ const FomentoProjectForm = ({ projectId, onBack }: Props) => {
 
   const toggleSection = (key: string) => setOpenSections((s) => ({ ...s, [key]: !s[key] }));
 
-  // Resolve effective org id — fallback to first available org
+  // Instituição dos novos registros; sem vínculo, só vale se houver uma única instituição
   const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(fomentoOrgId);
 
   useEffect(() => {
-    if (fomentoOrgId) {
-      setEffectiveOrgId(fomentoOrgId);
-      return;
-    }
-    // Fallback: fetch first org the user can see
-    const fetchOrg = async () => {
-      const { data } = await supabase.from("fomento_organizations").select("id").limit(1).single();
-      if (data) setEffectiveOrgId(data.id);
-    };
-    fetchOrg();
+    resolverOrgFomento(fomentoOrgId).then(setEffectiveOrgId);
   }, [fomentoOrgId]);
 
   // Auto-generate processo_uvv for new projects
@@ -341,6 +333,10 @@ const FomentoProjectForm = ({ projectId, onBack }: Props) => {
       toast({ title: "Preencha os campos obrigatórios: Título e Pesquisador.", variant: "destructive" });
       return;
     }
+    if (!isEditing && !effectiveOrgId) {
+      toast({ title: AVISO_SEM_INSTITUICAO, variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -368,13 +364,13 @@ const FomentoProjectForm = ({ projectId, onBack }: Props) => {
         bolsistas_extensao: parseInt(bolsistas_extensao) || 0,
         extracted_by_ai: extractedByAi,
         created_by: user?.id,
-        organization_id: effectiveOrgId || fomentoOrgId || null,
+        organization_id: effectiveOrgId,
       };
 
       let savedId = projectId;
 
       if (isEditing && projectId) {
-        const { error } = await supabase.from("fomento_projects").update(payload).eq("id", projectId);
+        const { error } = await supabase.from("fomento_projects").update(semTrocarOrigem(payload)).eq("id", projectId);
         if (error) throw error;
       } else {
         const { data, error } = await supabase.from("fomento_projects").insert(payload).select("id").single();

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento, semTrocarOrigem } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -87,14 +88,16 @@ const FomentoParceiraForm = ({ parceriaId, onBack }: Props) => {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      const orgId = isEditing ? fomentoOrgId : await resolverOrgFomento(fomentoOrgId);
+      if (!isEditing && !orgId) throw new Error(AVISO_SEM_INSTITUICAO);
       const payload = {
         ...form,
         valor_total: valorTotal,
-        organization_id: fomentoOrgId,
+        organization_id: orgId,
         created_by: user?.id,
       };
       if (isEditing) {
-        const { error } = await supabase.from("fomento_parcerias").update(payload).eq("id", parceriaId);
+        const { error } = await supabase.from("fomento_parcerias").update(semTrocarOrigem(payload)).eq("id", parceriaId);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("fomento_parcerias").insert(payload);

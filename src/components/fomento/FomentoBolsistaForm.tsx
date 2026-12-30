@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { AVISO_SEM_INSTITUICAO, resolverOrgFomento, semTrocarOrigem } from "@/lib/fomento-org";
 import { useFomentoAuth } from "@/contexts/FomentoAuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -199,6 +200,8 @@ const FomentoBolsistaForm = ({ bolsistaId, onBack }: Props) => {
   // Save
   const handleSave = async () => {
     if (!nome_bolsista.trim()) { toast({ title: "Preencha o nome do bolsista.", variant: "destructive" }); return; }
+    const orgId = isEditing ? fomentoOrgId : await resolverOrgFomento(fomentoOrgId);
+    if (!isEditing && !orgId) { toast({ title: AVISO_SEM_INSTITUICAO, variant: "destructive" }); return; }
     setSaving(true);
     try {
       const payload: any = {
@@ -210,11 +213,11 @@ const FomentoBolsistaForm = ({ bolsistaId, onBack }: Props) => {
         valor_mensal: valor_mensal ? parseFloat(valor_mensal) : null,
         status: status || "ativo", ppg_nome: normalizePPG(ppg_nome), titulo_plano: titulo_plano || null,
         area_conhecimento: area_conhecimento || null, project_id: project_id || null,
-        extracted_by_ai: extractedByAi, created_by: user?.id, organization_id: fomentoOrgId || null,
+        extracted_by_ai: extractedByAi, created_by: user?.id, organization_id: orgId,
       };
 
       if (isEditing && bolsistaId) {
-        const { error } = await supabase.from("fomento_bolsistas" as any).update(payload).eq("id", bolsistaId);
+        const { error } = await supabase.from("fomento_bolsistas" as any).update(semTrocarOrigem(payload)).eq("id", bolsistaId);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("fomento_bolsistas" as any).insert(payload);
