@@ -27,6 +27,20 @@ export async function gerarSugestoes(editalId: string, sobrescrever: boolean) {
   return responseSchema.parse(data);
 }
 
+/** Lê os documentos do edital e preenche o que falta na ficha. Repetir é seguro: só o que ainda falta é pedido de novo. */
+export async function preencherFicha(editalId: string) {
+  const { data, error } = await supabase.functions.invoke("operon-ia-extrair", { body: { edital_id: editalId, etapa: "preencher" } });
+  if (error) {
+    const falha: Error & { status?: number } = new Error("Não foi possível preencher esta ficha.");
+    if (error instanceof FunctionsHttpError) {
+      falha.status = error.context.status;
+      try { const detalhe = await error.context.json(); if (typeof detalhe.error === "string") falha.message = detalhe.error; } catch { /* Mensagem padrão. */ }
+    }
+    throw falha;
+  }
+  return z.object({ campos: z.record(z.string()), faltam: z.array(z.string()), documentos: z.number(), avisos: z.array(z.string()) }).parse(data);
+}
+
 export async function confirmarRodadasIA(editalId: string, proposed: RodadaIA[], overwrite: boolean) {
   const dates = z.array(RodadaIASchema).min(1).max(30).parse(proposed);
   const sim = curadorSimulado();
