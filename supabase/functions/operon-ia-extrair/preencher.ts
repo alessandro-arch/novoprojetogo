@@ -1,5 +1,5 @@
 import { z } from "npm:zod@3.25.76";
-import { ExtractionError, fieldState, MAX_TEXT_CHARS, schemas, SYSTEM_PROMPT, type Field, type Round } from "./core.ts";
+import { ExtractionError, fieldState, MAX_TEXT_CHARS, schemas, SYSTEM_PROMPT, valorLiteral, type Field, type Round } from "./core.ts";
 
 /** Preenchimento da ficha inteira: o que falta, o pedido à IA, a conferência de cada resposta e o que gravar. Regras puras. */
 export const AREAS = ["Todas as áreas", "Administração", "Agronomia", "Antropologia", "Arquitetura e Urbanismo", "Artes", "Astronomia", "Biofísica", "Biologia Geral", "Bioquímica", "Biotecnologia", "Botânica",
@@ -71,6 +71,14 @@ termos_proximos: de 2 a 5 temas parecidos que um pesquisador usaria e que não e
 /** Compara sem depender de acento, aspas, hífen de fim de linha ou espaço, que mudam na leitura do PDF. Não aceita palavra trocada. */
 export const comparavel = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f\u00ad]/g, "").toLowerCase().replace(/-\s*\n\s*/g, "").replace(/[^a-z0-9$%]+/g, "");
 const cortado = (s: string) => /(\.\.\.|…)$/.test(s.trim());
+const COMUNS = new Set("de da do das dos e a o que para em no na com por ou ao os as um uma the of and to in for is be".split(" "));
+/** Alguns PDFs abrem bem na tela, mas entregam letras embaralhadas ou só o carimbo das páginas. Texto de verdade tem palavras de ligação. */
+export function textoLegivel(texto: string) {
+  const palavras = texto.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return palavras.length >= 150 && palavras.filter(p => COMUNS.has(p)).length / palavras.length >= 0.12;
+}
+/** "Todas as áreas" só vale quando o texto diz isso: a IA também a usa quando não sabe responder. */
+const LIVRE = /(todas as|qualquer|quaisquer|diversas|diferentes) (grandes )?areas|areas do conhecimento/;
 const falha = (motivo: string): Resultado => ({ estado: "falhou", valor: null, trecho: null, motivo });
 
 export function conferirResposta(raw: string, fonte: string, campos: Campo[]): Record<string, Resultado> {
@@ -78,6 +86,7 @@ export function conferirResposta(raw: string, fonte: string, campos: Campo[]): R
   try { json = z.record(z.unknown()).parse(JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim())); }
   catch { throw new ExtractionError(422, "Resposta da IA não contém JSON válido."); }
   const base = comparavel(fonte), r: Record<string, Resultado> = {};
+  const livre = LIVRE.test(fonte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " "));
   for (const c of campos) {
     const p = z.object({ valor: z.unknown(), trecho_origem: z.string().nullish(), consta: z.boolean() }).safeParse(json[c]);
     if (!p.success) { r[c] = falha("A IA não respondeu este campo."); continue; }
@@ -88,7 +97,8 @@ export function conferirResposta(raw: string, fonte: string, campos: Campo[]): R
     if (c === "areas") {
       const validas = [...new Set((extras.areas.safeParse(p.data.valor).data ?? []).filter(a => (AREAS as readonly string[]).includes(a)))];
       const v = validas.includes("Todas as áreas") ? ["Todas as áreas"] : validas.slice(0, 6);
-      r[c] = v.length ? { estado: "preenchido", valor: v, trecho: null, motivo: null } : falha("Nenhuma área válida.");
+      r[c] = !v.length ? falha("Nenhuma área válida.") : v[0] === "Todas as áreas" && !livre ? falha("A IA respondeu todas as áreas, mas o edital não diz isso.")
+        : { estado: "preenchido", valor: v, trecho: null, motivo: null };
       continue;
     }
     if (c === "palavras_chave" || c === "termos_proximos") {
@@ -101,12 +111,24 @@ export function conferirResposta(raw: string, fonte: string, campos: Campo[]): R
     const v = schemas[c].safeParse(p.data.valor);
     if (!v.success) { r[c] = falha("Valor fora do formato esperado."); continue; }
     if (typeof v.data === "string" && cortado(v.data)) { r[c] = falha("Texto cortado."); continue; }
+    if (typeof v.data === "string" && /\[\s*(\.\.\.|…)\s*\]/.test(v.data)) { r[c] = falha("A IA pulou trechos do texto."); continue; }
     if (c === "restricao_ies" && v.data === "nao_informado") { r[c] = { estado: "nao_consta", valor: "nao_informado", trecho: null, motivo: "O edital não trata do tema." }; continue; }
     if (c === "valor_tipo" && v.data === "nao_informado") { r[c] = { estado: "nao_consta", valor: null, trecho: null, motivo: "O edital não informa valor." }; continue; }
     const trecho = p.data.trecho_origem?.trim().slice(0, 200) ?? "";
     const achado = comparavel(trecho).length >= 8 && base.includes(comparavel(trecho));
     if (!achado && c !== "resumo_tldr") { r[c] = falha("O trecho citado pela IA não está no edital."); continue; }
+    // Data solta, como a do carimbo da página, não comprova prazo.
+    if (c === "rodadas" && trecho.replace(/[\d/.:\-\s]|[aà]s|h/gi, "").length < 8) { r[c] = falha("A data citada não vem acompanhada do que ela significa."); continue; }
     r[c] = { estado: "preenchido", valor: v.data as Resultado["valor"], trecho: achado ? trecho : null, motivo: null };
+  }
+  // A IA às vezes diz que não há valor quando o texto traz "valor global de R$": a leitura literal prevalece.
+  if (r.valor_total_reais && r.valor_total_reais.estado !== "preenchido") {
+    const lit = valorLiteral(fonte.replace(/\s+/g, " "));
+    if (lit.valor_total_reais && lit.valor_tipo) {
+      const trecho = lit.valor_total_reais.trecho_origem.slice(-200);
+      r.valor_total_reais = { estado: "preenchido", valor: lit.valor_total_reais.valor as string, trecho, motivo: null };
+      r.valor_tipo = { estado: "preenchido", valor: lit.valor_tipo.valor as string, trecho, motivo: null };
+    }
   }
   return r;
 }

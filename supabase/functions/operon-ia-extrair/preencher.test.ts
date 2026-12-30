@@ -1,5 +1,5 @@
 import { escolherDocumentos, papelDoDocumento, type Documento } from "./documentos.ts";
-import { AREAS, camposFaltantes, CAMPOS, coletorAutorizado, conferirResposta, dividir, juntarFontes, montarGravacao, montarPedido, type Campo, type Resultado } from "./preencher.ts";
+import { AREAS, camposFaltantes, CAMPOS, coletorAutorizado, conferirResposta, dividir, juntarFontes, montarGravacao, montarPedido, textoLegivel, type Campo, type Resultado } from "./preencher.ts";
 import { BodySchema, callOpenRouter } from "./core.ts";
 const assert = (v: unknown, m = "Assertion failed") => { if (!v) throw new Error(m); };
 const doc = (nome: string, extra: Partial<Documento> = {}): Documento => ({ id: nome, url: `https://fapes.es.gov.br/media/Editais/${nome}`, tipo: "edital", rotulo: nome, formato: "pdf", categoria: null, versao: 1, publicado_em: "2026-09-25", substituido: false, ...extra });
@@ -72,4 +72,24 @@ Deno.test("chave do coletor: fechada sem segredo, com segredo curto ou valor err
   for (const [a, b] of [[null, s], [s, undefined], ["abc", "abc"], ["b".repeat(32), s]] as const) assert(!await coletorAutorizado(a, b));
   const id = "138515d7-5e56-4932-93f8-bfde58e54462";
   assert(BodySchema.safeParse({ edital_id: id, etapa: "preencher" }).success && !BodySchema.safeParse({ edital_id: id, etapa: "publicar" }).success);
+});
+Deno.test("texto embaralhado ou só com carimbo é recusado antes de chegar à IA; português e inglês passam", () => {
+  const carimbo = "2026-29NL66 - E-DOCS - DOCUMENTO ORIGINAL 30/12/2026 11:11 PÁGINA 1 / 83 ".repeat(83);
+  const embaralhado = "Rgxjw kdqpb zmtwv hfyen qosla bvtkr xwpzj ".repeat(200);
+  assert(!textoLegivel(carimbo) && !textoLegivel(embaralhado) && !textoLegivel(""));
+  assert(textoLegivel("A presente chamada tem por objetivo apoiar projetos de pesquisa em saúde do solo para o desenvolvimento do país. ".repeat(20)));
+  assert(textoLegivel("The call supports research projects in the field of raw materials and the circular economy. ".repeat(20)));
+});
+Deno.test("valor que a IA disse não constar é recuperado do texto literal", () => {
+  const f = "4.1. As propostas aprovadas serão financiadas com recursos no valor global de R$ 150.900.000,00 (cento e cinquenta milhões), oriundos do FNDCT.";
+  const x = conferirResposta(JSON.stringify({ valor_total_reais: r(null, null, false), valor_tipo: r(null, null, false) }), f, ["valor_total_reais", "valor_tipo"]);
+  assert(x.valor_total_reais.valor === "150900000.00" && x.valor_tipo.valor === "total" && f.includes(x.valor_total_reais.trecho!));
+});
+Deno.test("todas as áreas exige apoio no texto; data de carimbo não vira prazo; texto com trecho pulado é recusado", () => {
+  assert(conferir({ areas: r(["Todas as áreas"]) }).areas.estado === "falhou");
+  assert(conferirResposta(JSON.stringify({ areas: r(["Todas as áreas"]) }), "Projetos em todas as áreas do conhecimento.", ["areas"]).areas.estado === "preenchido");
+  const rodada = [{ abertura: null, prazo_fim: "2027-02-24T23:59:59-03:00", resultado_em: null }];
+  assert(conferir({ rodadas: r(rodada, "24/02/2027") }).rodadas.estado === "falhou" && conferir({ rodadas: r(rodada, "PRAZO: 24/02/2027") }).rodadas.estado === "falhou");
+  assert(conferirResposta(JSON.stringify({ rodadas: r(rodada, "Data limite para submissão 24/02/2027") }), "Data limite para submissão: 24/02/2027", ["rodadas"]).rodadas.estado === "preenchido");
+  assert(conferir({ recursos: r("Item a; [...] item b.", "Valor global de R$ 5.000.000,00") }).recursos.estado === "falhou");
 });
