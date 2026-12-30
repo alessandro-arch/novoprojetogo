@@ -33,6 +33,7 @@ import { confirmacaoAoPublicar, type EntradaValor } from "@/lib/operon-valores";
 import { cortado, extracoesDaCuradoria, ROTULO_STATUS, superadaNoJson, textoLegivel, type EditalFicha, type LinhaFicha, type RodadaFicha } from "@/lib/operon-ficha-propostas";
 import { CAMPOS_LIDOS, CAMPOS_REVISAO, revisaoDaCuradoria, type CampoRevisao } from "@/lib/operon-curadoria-revisao";
 import { urlSegura } from "@/lib/operon-propostas-elegibilidade";
+import { juntarTermos, separarTermos } from "@/lib/operon-termos";
 
 type Campo = "objetivo" | "recursos" | "quem_pode" | "requisitos_ies" | "contrapartida" | "areas";
 const CAMPOS: { key: Campo; label: string }[] = [
@@ -113,6 +114,9 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
   const qc = useQueryClient();
   const [form, setForm] = useState<Record<Campo, string>>(() =>
     Object.fromEntries(CAMPOS.map((c) => [c.key, toText(edital, c.key)])) as Record<Campo, string>);
+  // Palavras escolhidas pelo curador; ficam fora do fluxo de sugestões do Hermes.
+  const temTermos = edital.palavras_chave !== undefined;
+  const [termos, setTermos] = useState(() => ({ palavras_chave: juntarTermos(edital.palavras_chave), termos_proximos: juntarTermos(edital.termos_proximos) }));
   const [restricaoIes, setRestricaoIes] = useState(edital.restricao_ies ?? "__none__");
   const [abrangencia, setAbrangencia] = useState(edital.abrangencia ?? "__none__");
   const [resumo, setResumo] = useState(edital.resumo_tldr ?? "");
@@ -138,7 +142,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
   const semValor = (v: string) => !v.trim() || v === NONE;
   const pendente = (c: CampoRevisao) => sugeridos[c] !== undefined && !revisados.includes(c) && ler(c) === sugeridos[c];
   const efetivo = (c: CampoRevisao) => pendente(c) ? original(c) : ler(c);
-  const assinatura = JSON.stringify([CAMPOS_REVISAO.map(c => efetivo(c.campo)), form.areas]);
+  const assinatura = JSON.stringify([CAMPOS_REVISAO.map(c => efetivo(c.campo)), form.areas, termos]);
   const [salvo, setSalvo] = useState(assinatura);
   const sugestoesPendentes = Object.keys(sugestoes).length > 0;
   const [valorDirty, setValorDirty] = useState(false);
@@ -251,6 +255,7 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
     abrangencia: efetivo("abrangencia") === NONE ? null : efetivo("abrangencia"),
     contrapartida: norm(efetivo("contrapartida")) || null,
     areas: form.areas.split(",").map((s) => s.trim()).filter(Boolean),
+    ...(temTermos ? { palavras_chave: separarTermos(termos.palavras_chave), termos_proximos: separarTermos(termos.termos_proximos) } : {}),
   });
 
   const invalidar = () => {
@@ -520,6 +525,29 @@ const EditalCuradoriaDetail = ({ edital, onDirtyChange, onPendingChange, onStatu
           {campoTexto("recursos")}
         </fieldset></CardContent>
       </Card>
+
+      {temTermos && (
+        <Card className="rounded-xl">
+          <CardHeader><CardTitle className="text-base">Busca e sugestões</CardTitle></CardHeader>
+          <CardContent><fieldset disabled={busy} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="areas-edital">Áreas do conhecimento</Label>
+              <Textarea id="areas-edital" rows={2} value={form.areas} onChange={(e) => setForm({ ...form, areas: e.target.value })} aria-describedby="areas-edital-dica" />
+              <p id="areas-edital-dica" className="text-xs text-muted-foreground">Separe por vírgula. Escreva "Todas as áreas" quando o edital não limitar.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="palavras-chave">Palavras-chave do edital</Label>
+              <Textarea id="palavras-chave" rows={3} value={termos.palavras_chave} onChange={(e) => setTermos({ ...termos, palavras_chave: e.target.value })} aria-describedby="palavras-chave-dica" />
+              <p id="palavras-chave-dica" className="text-xs text-muted-foreground">Só temas que estão no edital, separados por ponto e vírgula. Também valem para a busca do portal.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="termos-proximos">Termos próximos</Label>
+              <Textarea id="termos-proximos" rows={2} value={termos.termos_proximos} onChange={(e) => setTermos({ ...termos, termos_proximos: e.target.value })} aria-describedby="termos-proximos-dica" />
+              <p id="termos-proximos-dica" className="text-xs text-muted-foreground">Temas parecidos, escolhidos na curadoria para sugerir o edital. Não aparecem na busca.</p>
+            </div>
+          </fieldset></CardContent>
+        </Card>
+      )}
 
       <Card className="rounded-xl">
         <CardHeader><CardTitle className="text-base">Prazo e datas das rodadas</CardTitle></CardHeader>

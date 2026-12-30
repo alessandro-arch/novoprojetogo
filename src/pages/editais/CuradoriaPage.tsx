@@ -32,6 +32,7 @@ export interface EditalRow extends Partial<Pick<Tables<"oe_edital">, "resumo_tld
   id: string; fonte_id: string; numero: string | null; ano: number | null; titulo: string; categoria: string | null;
   situacao: string | null; status_curadoria: string; url_oficial: string | null; visto_ultima_vez_em: string | null;
   objetivo: string | null; recursos: string | null; quem_pode: string | null; contrapartida: string | null; areas: string[] | null;
+  palavras_chave?: string[] | null; termos_proximos?: string[] | null;
   requisitos_ies: string | null; restricao_ies: string | null;
   abrangencia?: string | null;
   valor_total_reais?: number | string | null; valor_tipo?: string | null; valor_observacao?: string | null;
@@ -151,7 +152,7 @@ const CuradoriaPage = () => {
   const listaQ = useQuery({
     queryKey: ["oe-editais"],
     queryFn: async () => {
-      const { data, error } = await oe.from("oe_edital").select("id, fonte_id, numero, ano, titulo, categoria, situacao, status_curadoria, url_oficial, visto_ultima_vez_em, verificado_em, verificado_por, publicado_em, resumo_tldr, resumo_tldr_atualizado_em, objetivo, recursos, quem_pode, requisitos_ies, restricao_ies, abrangencia, contrapartida, areas, valor_total_reais, valor_tipo, valor_observacao, valor_confirmado_em, valor_confirmado_por, oe_fonte(slug, nome, esfera, uf), oe_rodada(id, ordem, abertura, prazo_fim, resultado_em)").limit(1000);
+      const { data, error } = await oe.from("oe_edital").select("id, fonte_id, numero, ano, titulo, categoria, situacao, status_curadoria, url_oficial, visto_ultima_vez_em, verificado_em, verificado_por, publicado_em, resumo_tldr, resumo_tldr_atualizado_em, objetivo, recursos, quem_pode, requisitos_ies, restricao_ies, abrangencia, contrapartida, areas, palavras_chave, termos_proximos, valor_total_reais, valor_tipo, valor_observacao, valor_confirmado_em, valor_confirmado_por, oe_fonte(slug, nome, esfera, uf), oe_rodada(id, ordem, abertura, prazo_fim, resultado_em)").limit(1000);
       if (error) throw error;
       return data as EditalRow[];
     },

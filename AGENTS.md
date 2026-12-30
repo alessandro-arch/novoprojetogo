@@ -31,3 +31,4 @@
 - SD first access re-sends confirmation only for never-confirmed, never-used accounts with the same institutional e-mail (`canResendUnconfirmedSignup`); unblocks abandoned sign-ups.
 - SD requesters: `sd_students`, `sd_faculty`, `sd_staff` (kind `tecnico`, department not program); `sd_me` resolves all three so one request flow serves all.
 - Operon v2.2: owner-run SQL in docs/operon-v2.2 guards atomic decisions; no B/C.
+- Operon matching terms: `oe_edital.palavras_chave` holds only topics stated in the call (searchable in the portal) and `termos_proximos` holds curator-chosen related topics (matching only, never search); both are edited in curation outside the Hermes suggestion flow.

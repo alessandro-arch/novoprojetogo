@@ -105,6 +105,28 @@ describe("Consulta adaptativa na entrada real da curadoria", () => {
   }
 });
 
+describe("Palavras-chave na curadoria", () => {
+  it("edita as palavras e salva listas limpas ao publicar", async () => {
+    mocks.rows = [{ ...row, palavras_chave: ["solo"], termos_proximos: [] }];
+    await open();
+    const campo = document.querySelector<HTMLTextAreaElement>("#palavras-chave");
+    expect(campo?.value).toBe("solo");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => { setter?.call(campo, "solo; Ecologia ;solo;"); campo?.dispatchEvent(new Event("input", { bubbles: true })); });
+    await click("Aprovar e publicar");
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+    expect(mocks.update.mock.calls[0][0]).toMatchObject({ palavras_chave: ["solo", "Ecologia"], termos_proximos: [] });
+  });
+
+  it("sem os campos no registro, não mostra o bloco nem os envia", async () => {
+    await open();
+    expect(document.querySelector("#palavras-chave")).toBeNull();
+    await click("Aprovar e publicar");
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+    expect(mocks.update.mock.calls[0][0]).not.toHaveProperty("palavras_chave");
+  });
+});
+
 describe("Publicação visível na curadoria", () => {
   it("inicia em Todos e mantém o edital selecionado e visível após publicar", async () => {
     await open();

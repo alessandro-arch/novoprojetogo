@@ -1597,6 +1597,7 @@ export type Database = {
           numero: string
           objetivo: string | null
           orgao: string
+          palavras_chave: string[]
           publicado_em: string | null
           quem_pode: string | null
           recursos: string | null
@@ -1607,6 +1608,7 @@ export type Database = {
           situacao: string
           status_curadoria: string
           tipo: string | null
+          termos_proximos: string[]
           titulo: string
           updated_at: string
           url_oficial: string
@@ -1636,6 +1638,7 @@ export type Database = {
           numero: string
           objetivo?: string | null
           orgao?: string
+          palavras_chave?: string[]
           publicado_em?: string | null
           quem_pode?: string | null
           recursos?: string | null
@@ -1646,6 +1649,7 @@ export type Database = {
           situacao?: string
           status_curadoria?: string
           tipo?: string | null
+          termos_proximos?: string[]
           titulo: string
           updated_at?: string
           url_oficial: string
@@ -1674,6 +1678,7 @@ export type Database = {
           numero?: string
           objetivo?: string | null
           orgao?: string
+          palavras_chave?: string[]
           publicado_em?: string | null
           quem_pode?: string | null
           recursos?: string | null
@@ -1684,6 +1689,7 @@ export type Database = {
           situacao?: string
           status_curadoria?: string
           tipo?: string | null
+          termos_proximos?: string[]
           titulo?: string
           updated_at?: string
           url_oficial?: string
