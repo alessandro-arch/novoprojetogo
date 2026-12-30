@@ -1,5 +1,5 @@
 import { z } from "npm:zod@3.25.76";
-import { ExtractionError, fieldState, MAX_TEXT_CHARS, schemas, SYSTEM_PROMPT, valorLiteral, type Field, type Round } from "./core.ts";
+import { ExtractionError, fieldState, MAX_TEXT_CHARS, schemas, SYSTEM_PROMPT, valorLiteral, valorParcial, type Field, type Round } from "./core.ts";
 
 /** Preenchimento da ficha inteira: o que falta, o pedido à IA, a conferência de cada resposta e o que gravar. Regras puras. */
 export const AREAS = ["Todas as áreas", "Administração", "Agronomia", "Antropologia", "Arquitetura e Urbanismo", "Artes", "Astronomia", "Biofísica", "Biologia Geral", "Bioquímica", "Biotecnologia", "Botânica",
@@ -120,6 +120,11 @@ export function conferirResposta(raw: string, fonte: string, campos: Campo[]): R
     // Data solta, como a do carimbo da página, não comprova prazo.
     if (c === "rodadas" && trecho.replace(/[\d/.:\-\s]|[aà]s|h/gi, "").length < 8) { r[c] = falha("A data citada não vem acompanhada do que ela significa."); continue; }
     r[c] = { estado: "preenchido", valor: v.data as Resultado["valor"], trecho: achado ? trecho : null, motivo: null };
+  }
+  // "Cada chamada", "cada proposta" ou "no mínimo": o número é de uma parte e não pode aparecer como total do edital.
+  if (r.valor_total_reais?.estado === "preenchido" && r.valor_tipo?.valor !== "por_agencia" && valorParcial(r.valor_total_reais.trecho ?? "")) {
+    r.valor_total_reais = falha("O valor citado é de uma parte do edital, não do total.");
+    if (r.valor_tipo) r.valor_tipo = falha("O valor citado é de uma parte do edital, não do total.");
   }
   // A IA às vezes diz que não há valor quando o texto traz "valor global de R$": a leitura literal prevalece.
   if (r.valor_total_reais && r.valor_total_reais.estado !== "preenchido") {

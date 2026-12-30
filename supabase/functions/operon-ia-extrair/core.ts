@@ -91,8 +91,11 @@ export function validateAI(raw: string, source: string): Proposals {
 }
 
 // Deterministic fallback: the model sometimes omits the global amount even when the text states it literally.
+/** Valor de uma parte (uma proposta, um projeto, uma de várias chamadas) nunca é o total do edital. */
+export const valorParcial = (trecho: string) => /(?<!\p{L})(cada|m[ií]nimo|por (proposta|projeto|bolsista|bolsa|candidato|institui[cç][aã]o|empresa))(?!\p{L})/iu.test(trecho);
 export function valorLiteral(source: string): Proposals {
-  const m = /(?:valor|montante|recursos?)[^.;]{0,40}?(?:global|total)[^;]{0,220}?R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)/i.exec(source);
+  const achados = source.matchAll(/(?:(?:valor|montante|recursos?)[^.;]{0,40}?(?:global|total)[^;]{0,220}?|ser[aã]o comprometidos recursos[^;]{0,220}?)R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)/gi);
+  const m = [...achados].find(x => !valorParcial(x[0]));
   if (!m) return {};
   const reais = m[1].replace(/\./g, "").replace(",", ".");
   if (!/^\d{1,15}(\.\d{1,2})?$/.test(reais)) return {};
