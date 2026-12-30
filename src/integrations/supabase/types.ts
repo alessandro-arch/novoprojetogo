@@ -1509,43 +1509,58 @@ export type Database = {
       }
       oe_documento: {
         Row: {
+          categoria: string | null
+          ciclo: string | null
           edital_id: string
+          etapa: string | null
           formato: string
           hash_sha256: string | null
           id: string
           publicado_em: string | null
           rotulo: string
           substituido: boolean
+          termo_original: string | null
           tipo: string
           url: string
           versao: number
+          vinculo_anterior_id: string | null
           visto_primeira_vez_em: string
         }
         ComputedFields: never
         Insert: {
+          categoria?: string | null
+          ciclo?: string | null
           edital_id: string
+          etapa?: string | null
           formato?: string
           hash_sha256?: string | null
           id?: string
           publicado_em?: string | null
           rotulo: string
           substituido?: boolean
+          termo_original?: string | null
           tipo: string
           url: string
           versao?: number
+          vinculo_anterior_id?: string | null
           visto_primeira_vez_em?: string
         }
         Update: {
+          categoria?: string | null
+          ciclo?: string | null
           edital_id?: string
+          etapa?: string | null
           formato?: string
           hash_sha256?: string | null
           id?: string
           publicado_em?: string | null
           rotulo?: string
           substituido?: boolean
+          termo_original?: string | null
           tipo?: string
           url?: string
           versao?: number
+          vinculo_anterior_id?: string | null
           visto_primeira_vez_em?: string
         }
         Relationships: [
@@ -1554,6 +1569,13 @@ export type Database = {
             columns: ["edital_id"]
             isOneToOne: false
             referencedRelation: "oe_edital"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oe_documento_vinculo_anterior_id_fkey"
+            columns: ["vinculo_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "oe_documento"
             referencedColumns: ["id"]
           },
         ]
@@ -1748,10 +1770,12 @@ export type Database = {
       }
       oe_evento: {
         Row: {
+          campo_afetado: string | null
           chave_dedup: string
           created_at: string
           documento_id: string | null
           edital_id: string
+          etapa: string | null
           id: string
           liberado: boolean
           ocorrido_em: string
@@ -1762,10 +1786,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campo_afetado?: string | null
           chave_dedup: string
           created_at?: string
           documento_id?: string | null
           edital_id: string
+          etapa?: string | null
           id?: string
           liberado?: boolean
           ocorrido_em?: string
@@ -1775,10 +1801,12 @@ export type Database = {
           valor_novo?: string | null
         }
         Update: {
+          campo_afetado?: string | null
           chave_dedup?: string
           created_at?: string
           documento_id?: string | null
           edital_id?: string
+          etapa?: string | null
           id?: string
           liberado?: boolean
           ocorrido_em?: string
