@@ -99,7 +99,7 @@ export function filtrarPainel(rows: EditalPublicado[], filtros: FiltrosFonte & {
   const base = rows.filter(e => e.status_curadoria === "publicado"
     && correspondeFonte(e, filtros)
     && correspondeAbrangencia(e.abrangencia, filtros.abrangencia)
-    && (!busca || normalizarBusca([e.titulo, e.numero, e.categoria, ...(e.areas ?? [])].filter(Boolean).join(" ")).includes(busca)));
+    && (!busca || normalizarBusca([e.titulo, e.numero, e.categoria, ...(e.areas ?? []), ...(e.palavras_chave ?? [])].filter(Boolean).join(" ")).includes(busca)));
   const abas: Record<AbaOperon, EditalPublicado[]> = {
     abertos: base.filter(e => situacaoPortal(e, agora) === "aberto").sort((a, b) => (prazoEdital(a, agora) ? new Date(prazoEdital(a, agora) ?? "").getTime() : Infinity) - (prazoEdital(b, agora) ? new Date(prazoEdital(b, agora) ?? "").getTime() : Infinity)),
     anunciados: base.filter(e => situacaoPortal(e, agora) === "anunciado").sort((a, b) => instante(rodadaAnunciadaPortal(a, agora)?.abertura)! - instante(rodadaAnunciadaPortal(b, agora)?.abertura)!),
