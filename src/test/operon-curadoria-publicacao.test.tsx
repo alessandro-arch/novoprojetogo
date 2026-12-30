@@ -107,7 +107,7 @@ describe("Consulta adaptativa na entrada real da curadoria", () => {
 
 describe("Palavras-chave na curadoria", () => {
   it("edita as palavras e salva listas limpas ao publicar", async () => {
-    mocks.rows = [{ ...row, palavras_chave: ["solo"], termos_proximos: [] }];
+    mocks.rows = [{ ...row, areas: ["Agronomia"], palavras_chave: ["solo"], termos_proximos: ["adubo"] }];
     await open();
     const campo = document.querySelector<HTMLTextAreaElement>("#palavras-chave");
     expect(campo?.value).toBe("solo");
@@ -115,7 +115,21 @@ describe("Palavras-chave na curadoria", () => {
     await act(async () => { setter?.call(campo, "solo; Ecologia ;solo;"); campo?.dispatchEvent(new Event("input", { bubbles: true })); });
     await click("Aprovar e publicar");
     await waitFor(() => expect(mocks.update).toHaveBeenCalled());
-    expect(mocks.update.mock.calls[0][0]).toMatchObject({ palavras_chave: ["solo", "Ecologia"], termos_proximos: [] });
+    expect(mocks.update.mock.calls[0][0]).toMatchObject({ palavras_chave: ["solo", "Ecologia"], termos_proximos: ["adubo"] });
+  });
+
+  it("não deixa publicar com campo de busca vazio", async () => {
+    mocks.rows = [{ ...row, areas: ["Agronomia"], palavras_chave: ["solo"], termos_proximos: [] }];
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<MemoryRouter><QueryClientProvider client={qc}><CuradoriaPage /></QueryClientProvider></MemoryRouter>));
+    await waitFor(() => expect(document.body.textContent).toContain("Edital de teste"));
+    await act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Edital de teste"))?.click());
+    await waitFor(() => expect(document.body.textContent).toContain("Para publicar, preencha: Termos próximos."));
+    expect(button("Aprovar e publicar")?.disabled).toBe(true);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("sem os campos no registro, não mostra o bloco nem os envia", async () => {

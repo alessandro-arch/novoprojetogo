@@ -11,3 +11,11 @@ export function separarTermos(texto: string): string[] {
 }
 
 export const juntarTermos = (termos?: string[] | null) => (termos ?? []).join("; ");
+
+/** Campos de busca vazios que impedem publicar. Registro sem as colunas carregadas não é avaliado. */
+export function faltamParaBusca(f: { areas?: string[] | null; palavras_chave?: string[] | null; termos_proximos?: string[] | null }): string[] {
+  if (f.palavras_chave === undefined) return [];
+  return ([["Áreas do conhecimento", f.areas], ["Palavras-chave do edital", f.palavras_chave], ["Termos próximos", f.termos_proximos]] as const)
+    .filter(([, lista]) => !lista?.some((t) => t.trim()))
+    .map(([rotulo]) => rotulo);
+}
