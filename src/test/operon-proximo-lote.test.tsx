@@ -48,10 +48,10 @@ const editais = (dados.editais as unknown as EditalRow[]).map(e => ({ ...e, oe_r
 const linhas: Record<string, LinhaFicha[]> = {};
 for (const l of dados.extracoes as unknown as LinhaFicha[]) (linhas[l.edital_id] ??= []).push(l);
 const ID = {
-  capes29: "07db93f4-a8ea-45bc-a7e3-827b4f373f8e", capes31: "557321e6-2c8c-472b-81c3-38278e65a361", confap121: "3e89a4c4-205c-486c-b7dd-73bd16485081",
+  capes29: "07db93f4-a8ea-45bc-a7e3-827b4f373f8e", capes31: "557321e6-2c8c-472b-81c3-38278e65a361",
   capes5: "7b56f92f-5eab-4f26-8665-472b368c87be", capes16: "c460e747-a42e-4454-84b5-ff116f6a2630", capes17: "d0b62b54-abc2-4255-a68c-671986fef592",
   capes18: "7443f719-6734-47f3-9a99-437a1c03175f", capes21: "74185212-705e-480a-b390-c5a245d471a8", forest: "9bf9ce3b-dc85-4902-ba0d-14026ac93026",
-  elas: "939d9c6a-520c-4897-9f2d-3a52cc9889f0", illinois: "f26028a6-07e8-48cb-9bbb-930bc924e86d", confap107: "284bf0e3-05ca-4ec8-8ad7-22e1c95aeaa9",
+  elas: "939d9c6a-520c-4897-9f2d-3a52cc9889f0", illinois: "f26028a6-07e8-48cb-9bbb-930bc924e86d",
 };
 const SETE = [ID.capes5, ID.capes16, ID.capes17, ID.capes18, ID.capes21, ID.forest, ID.elas];
 const lote = (eds = editais, rs = rodadas, ds = docs, agora = AGORA) => montarProximoLote(eds, linhas, rs, ds, agora);
@@ -75,15 +75,15 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     expect(lote().filaAtual).toBe(25);
   });
 
-  it("o dossiê só alcança os onze registros pendentes: nenhum publicado, arquivado ou CONFAP em acompanhamento", () => {
-    expect(DOSSIE).toHaveLength(11);
+  it("o dossiê só alcança os dez registros pendentes: nenhum publicado, arquivado ou CONFAP em acompanhamento", () => {
+    expect(DOSSIE).toHaveLength(10);
     for (const d of DOSSIE) {
       const e = editais.find(x => x.id === d.id)!;
       expect(NA_FILA.includes(e.status_curadoria) && !acompanhamentoConfirmado(e)).toBe(true);
     }
-    expect(DOSSIE.some(d => d.id === ID.confap107)).toBe(false);
-    expect(EXCECOES_REGISTRADAS.map(x => x.id)).toEqual([ID.confap107]);
-    expect(editais.find(e => e.id === ID.confap107)!.status_curadoria).toBe("descartado");
+    expect(DOSSIE.some(d => d.id === "3e89a4c4-205c-486c-b7dd-73bd16485081")).toBe(false);
+    expect(DOSSIE.some(d => d.id === "284bf0e3-05ca-4ec8-8ad7-22e1c95aeaa9")).toBe(false);
+    expect(EXCECOES_REGISTRADAS).toEqual([]);
     expect(lote().itens.every(i => !i.excluido)).toBe(true);
     // Negativo: se um registro do dossiê já estiver publicado ou arquivado, sai do lote e não aceita decisão.
     for (const status of ["publicado", "descartado"]) {
@@ -97,7 +97,7 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
 
   it("o texto novo do Hermes em proposta estruturada não é aceito sozinho, nem no lote comum", () => {
     const f = filaDoLote(editais, linhas, {}, AGORA);
-    for (const id of [ID.capes29, ID.capes31, ID.confap121]) {
+    for (const id of [ID.capes29, ID.capes31]) {
       const l = linhas[id].find(x => x.campo === "quem_pode")!;
       expect(JSON.parse(l.valor!)).toMatchObject({ texto: expect.any(String), participantes: expect.any(Array) });
       const a = f.analises.find(x => x.edital.id === id)!;
@@ -132,9 +132,9 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     expect(ill.hermes?.anterior).toMatch(/^Público elegível: From the Brazilian side/);
   });
 
-  it("três candidatos: divergências ficam pendentes, o texto do Hermes com contradição não pode ser escolhido e a correção vem com evidência", () => {
+  it("dois candidatos: divergências ficam pendentes, o texto do Hermes com contradição não pode ser escolhido e a correção vem com evidência", () => {
     const l = lote();
-    for (const id of [ID.capes29, ID.capes31, ID.confap121]) {
+    for (const id of [ID.capes29, ID.capes31]) {
       const qp = item(id, l).pontos.find(p => p.chave === "quem_pode")!;
       expect(qp.conflitos.length).toBeGreaterThan(0);
       expect(qp.opcoes.find(o => o.valor === "hermes")!.indisponivel).toBeTruthy();
@@ -145,7 +145,6 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     }
     expect(item(ID.capes29, l).pontos.find(p => p.chave === "quem_pode")!.corrigida).toMatch(/não atribui à instituição de vínculo o papel de executora/);
     expect(item(ID.capes31, l).pontos.find(p => p.chave === "quem_pode")!.corrigida).toMatch(/inscrita na CAPES pelo coordenador brasileiro.*a exigência de nota 4 é da instituição principal/s);
-    expect(item(ID.confap121, l).pontos.find(p => p.chave === "quem_pode")!.corrigida).toMatch(/parceiras associadas e não podem coordenar.*suas regras locais não constam/s);
     // Abrangência: escolha explícita, com a diferença explicada; a ficha não muda sem decisão.
     const ab = item(ID.capes29, l).pontos.find(p => p.chave === "abrangencia")!;
     expect([ab.atual, ab.hermesExibicao]).toEqual(["Nacional", "Internacional"]);
@@ -165,15 +164,6 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     }
     expect(DOSSIE.find(x => x.id === ID.capes31)!.valores).toMatch(/Não é valor por projeto/);
     expect(DOSSIE.find(x => x.id === ID.illinois)!.valores).toMatch(/nenhum valor em reais é inferido/);
-  });
-
-  it("CONFAP 121: a data oficial é 13/04/2027; o 14/04 do Hermes aparece como divergência, sem horário inventado", () => {
-    const p = item(ID.confap121).pontos.find(x => x.chave === "prazo")!;
-    expect(p.atual).toBe("13/04/2027, horário não declarado na fonte");
-    expect(p.hermesExibicao).toBe("14/04/2027");
-    expect(p.conflitos.join(" ")).toMatch(/13\/04\/2027, às 17h \(CEST\), que são 12h de Brasília/);
-    expect(item(ID.confap121).pontos.find(x => x.chave === "resumo_tldr")!.hermesExibicao).toMatch(/14 de abril de 2027/);
-    expect(item(ID.confap121).pontos.find(x => x.chave === "resumo_tldr")!.corrigida).not.toMatch(/14 de abril/);
   });
 
   it("Move Africa: inscrição futura nunca vira aberta; fica em planejamento e não pode ser publicada", () => {
@@ -239,15 +229,15 @@ describe("Próximo lote: cópia dos 25 pendentes, sem banco", () => {
     expect(simularAceite(lote(), d).filaSimulada).toBe(25);
   });
 
-  it("simulação: 25 sem decisão; 16 com tudo decidido, porque Move Africa não pode ser publicada; nada muda nos dados", () => {
+  it("simulação: 25 sem decisão; 17 com tudo decidido, porque Move Africa não pode ser publicada; nada muda nos dados", () => {
     const antes = JSON.stringify([editais, linhas, rodadas, docs]);
     const l = lote();
-    expect(simularAceite(l)).toEqual({ filaAtual: 25, publicariam: 0, acompanhariam: 0, ajustariam: 0, filaSimulada: 25, filaMinima: 16 });
+    expect(simularAceite(l)).toEqual({ filaAtual: 25, publicariam: 0, acompanhariam: 0, ajustariam: 0, filaSimulada: 25, filaMinima: 17 });
     const { d, c } = tudoDecidido(l);
-    expect(simularAceite(l, d, c)).toEqual({ filaAtual: 25, publicariam: 2, acompanhariam: 7, ajustariam: 1, filaSimulada: 16, filaMinima: 16 });
+    expect(simularAceite(l, d, c)).toEqual({ filaAtual: 25, publicariam: 1, acompanhariam: 7, ajustariam: 1, filaSimulada: 17, filaMinima: 17 });
     // Exceção sem ciência ou ponto deixado pendente mantém o edital na fila.
     expect(simularAceite(l, d, {}).acompanhariam).toBe(5);
-    expect(simularAceite(l, { ...d, [ID.capes29]: { ...d[ID.capes29], abrangencia: "pendente" } }, c).publicariam).toBe(1);
+    expect(simularAceite(l, { ...d, [ID.capes29]: { ...d[ID.capes29], abrangencia: "pendente" } }, c).publicariam).toBe(0);
     // Os cinco CONFAP continuam fora, como antes.
     const f = filaDoLote(editais, linhas, {}, AGORA);
     for (const a of f.analises.filter(x => acompanhamentoConfirmado(x.edital))) expect(podePublicarEmLote(a)).toBe(false);
@@ -285,13 +275,14 @@ describe("Próximo lote: tela com escritas interceptadas", () => {
   });
   afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 
-  it("mostra os onze registros, sem JSON, com a fila real em 25 e os cinco CONFAP fora", async () => {
+  it("mostra os dez registros, sem JSON, com a fila real em 25 e os cinco CONFAP fora", async () => {
     await montar();
-    expect(host.querySelectorAll('[data-testid^="proximo-"]:not([data-testid="proximo-lote"])')).toHaveLength(11);
+    expect(host.querySelectorAll('[data-testid^="proximo-"]:not([data-testid="proximo-lote"])')).toHaveLength(10);
     expect(q("fila-real").textContent).toBe("25");
     expect(q("fila-simulada").textContent).toBe("25");
     expect(q("proximo-lote").textContent).not.toMatch(/tipo_participante|"participantes"|\{"/);
-    expect(q("excecoes-registradas").textContent).toMatch(/CONFAP 107.*arquivado.*5 CONFAP em acompanhamento confirmado \(112, 116, 117, 118, 119\)/s);
+    expect(q("excecoes-registradas").textContent).not.toMatch(/CONFAP 107/);
+    expect(q("excecoes-registradas").textContent).toMatch(/5 CONFAP em acompanhamento confirmado \(112, 116, 117, 118, 119\)/);
     for (const e of editais.filter(acompanhamentoConfirmado)) expect(host.querySelector(`[data-testid="proximo-${e.id}"]`)).toBeNull();
     expect(q(`destino-${ID.capes31}`).textContent).toBe("Simulação: continua na fila");
     expect(mocks.writes).toEqual([]);

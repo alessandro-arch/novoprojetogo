@@ -80,7 +80,9 @@ const ProximoLotePrevia = ({ editais, linhasPorEdital, onAbrir }: { editais: Edi
   const acompanhamento = daTrilha("acompanhamento"), selecionaveis = acompanhamento.filter(i => !i.excluido && !i.bloqueios.length);
   const selecionados = selecionaveis.filter(i => marcados.includes(i.dossie.id));
   const cincoConfap = editais.filter(acompanhamentoConfirmado);
-  const arquivado107 = editais.find(e => e.id === EXCECOES_REGISTRADAS[0].id);
+  const arquivado107 = EXCECOES_REGISTRADAS.length > 0
+    ? editais.find(e => e.id === EXCECOES_REGISTRADAS[0].id)
+    : undefined;
 
   const ponto = (i: ItemProximo, p: PontoVivo) => {
     const id = i.dossie.id, escolha = decisoes[id]?.[p.chave] ?? "", travado = !!i.excluido || (p.chave === "retirada" && i.bloqueios.length > 0);

@@ -1,4 +1,4 @@
-// Prévia do próximo lote (pedido de 25/12/2026): revisão por exceção de dez chamadas e da FAPES Brasil–Illinois.
+// Prévia do próximo lote (pedido de 25/12/2026): revisão por exceção de nove chamadas e da FAPES Brasil–Illinois.
 // Regras puras e decisões só de sessão: nada aqui grava, publica, arquiva, registra acompanhamento ou notifica.
 // O dossiê vale só para os registros listados por ID; nenhuma redação ou regra daqui se aplica a outro edital.
 import { fmtData, type EditalRow } from "@/pages/editais/CuradoriaPage";
@@ -27,8 +27,6 @@ export interface DossieEdital {
 const CAPES29 = "https://www.gov.br/capes/pt-br/centrais-de-conteudo/editais/edital_2945980_sei_2945324_edital_29_2026.pdf/@@display-file/file";
 const CAPES31 = "https://www.gov.br/capes/pt-br/centrais-de-conteudo/editais/edital_2949935_site.pdf/@@display-file/file";
 const CAPES21_ALT = "https://www.gov.br/capes/pt-br/centrais-de-conteudo/editais/edital_2935989_sei_2935908_edital_21_2026___alteracao.pdf/@@display-file/file";
-const CONFAP121 = "https://confap.org.br/pt/editais/121/chamada-do-confap-para-apoio-complementar-a-marie-sk-odowska-curie-intercambio-de-pessoal-2027";
-const MSCA = "https://marie-sklodowska-curie-actions.ec.europa.eu/actions/staff-exchanges";
 const ILLINOIS = "https://fapes.es.gov.br/media/Editais/Diretrizes_Chamada%20Internacional_CONFAP-Brasillinois%202026.pdf";
 
 const PENDENTE: Opcao = { valor: "pendente", rotulo: "Deixar pendente", explicacao: "O edital continua na fila até a decisão.", adia: true };
@@ -135,58 +133,6 @@ export const DOSSIE: DossieEdital[] = [
       },
     ],
   },
-  {
-    id: "3e89a4c4-205c-486c-b7dd-73bd16485081", apelido: "CONFAP 121 · MSCA Staff Exchanges 2027", trilha: "publicacao",
-    valores: "Sem valor declarado pela CONFAP: o apoio é complementar, definido por cada FAP e condicionado à aprovação na chamada europeia. Nenhum valor é presumido nem confirmado.",
-    notas: ["A FAPES (ES) aderiu à chamada. As regras locais da FAPES não constam desta chamada e não são presumidas.", "Não há garantia de auxílio individual pela FAPES: o apoio depende das regras da FAP e da aprovação do consórcio."],
-    excecoes: [],
-    pontos: [
-      {
-        chave: "prazo", rotulo: "Prazo", campo: "prazo_submissao",
-        conflitos: [
-          "A proposta de prazo e o resumo do Hermes dizem 14/04/2027. A página da CONFAP informa 13/04/2027, e a chamada europeia fecha em 13/04/2027, às 17h (CEST), que são 12h de Brasília.",
-          "O 14/04 vem do instante gravado na rodada (14/04/2027, 02:59 UTC), que corresponde a 13/04/2027, 23h59 de Brasília: é a data correta com horário que não é o europeu.",
-        ],
-        evidencias: [
-          { fonte: "CONFAP, edital 121", url: CONFAP121, local: "Cronograma", trecho: "Prazo para submissão de propostas: 13 de abril de 2027." },
-          { fonte: "Comissão Europeia, MSCA Staff Exchanges", url: MSCA, local: "Deadlines", trecho: "The 2027 call will close on 13 April 2027, 17.00, CEST." },
-        ],
-        nota: "O lote não grava datas de rodada. Ajustar o horário da rodada para 12h de Brasília é uma alteração individual da ficha, fora desta prévia.",
-        opcoes: [
-          { valor: "europeu", rotulo: "Exibir 13/04/2027, 17h (CEST), 12h de Brasília, como prazo da chamada europeia", explicacao: "O prazo local fica como \"a consultar na FAP\". A data 14/04 sai do resumo." },
-          PENDENTE,
-        ],
-      },
-      {
-        chave: "quem_pode", rotulo: "Público elegível", campo: "quem_pode",
-        conflitos: [
-          "O texto novo do Hermes diz que o consórcio tem pelo menos uma instituição brasileira e parceiros europeus. A regra europeia é de ao menos três organizações em três países diferentes, duas delas em Estados-Membros da UE ou países associados.",
-          "O texto diz que instituições brasileiras atuam como executoras. Os participantes da mesma proposta registram o parceiro do Brasil apenas como parceiro associado, que não pode coordenar.",
-          "Os participantes registram pesquisador proponente com participação direta. A proposta é do consórcio; o apoio da FAP é complementar e condicionado à aprovação na chamada europeia.",
-        ],
-        corrigida: "A proposta é apresentada por um consórcio internacional no portal da Comissão Europeia: ao menos três organizações em três países diferentes, duas delas em Estados-Membros da União Europeia ou países associados ao Horizonte Europa. Instituições brasileiras participam como parceiras associadas e não podem coordenar a proposta. Pesquisadores e instituições do Brasil podem pedir apoio complementar à FAP do seu estado, entre as que aderiram à chamada, conforme as regras de cada FAP e condicionado à aprovação do projeto na chamada europeia. A FAPES (ES) aderiu; suas regras locais não constam desta chamada. Os candidatos do Brasil devem consultar a respectiva FAP para verificar sua elegibilidade.",
-        evidencias: [
-          { fonte: "Comissão Europeia, MSCA Staff Exchanges", url: MSCA, local: "Who can apply", trecho: "at least three organisations in three different countries, two of which need to be located in a different EU Member State or Horizon Europe Associated Country" },
-          { fonte: "CONFAP, edital 121", url: CONFAP121, local: "Fomento complementar de agências brasileiras", trecho: "O Brasil não é elegível ao financiamento da União Europeia no âmbito desta chamada. No entanto, pesquisadores e instituições brasileiras podem solicitar apoio complementar às Fundações Estaduais de Amparo à Pesquisa (FAPs) que apoiam a iniciativa. […] 07. FAPES (Espírito Santo)" },
-          { fonte: "CONFAP, edital 121", url: CONFAP121, local: "Cronograma", trecho: "Esclarecimentos específicos sobre questões de elegibilidade e regras adicionais para participação e submissão devem ser direcionados às respectivas FAPs participantes." },
-          { fonte: "Chamada CONFAP (PDF em português), trecho coletado pelo Hermes", url: "https://news.confap.org.br/wp-content/uploads/2026/12/Chamada-Marie-Sklodowska-Curie-Intercambio-de-Pessoal-2027-Portugues.pdf", local: "Proponentes Elegíveis", trecho: "Parceiros do Brasil não podem ser coordenadores das propostas MSCA SE, uma vez que não são automaticamente elegíveis para receber financiamento da UE" },
-        ],
-        opcoes: opcoesTexto(),
-      },
-      {
-        chave: "resumo_tldr", rotulo: "Em resumo (TL;DR)", campo: "resumo_tldr",
-        conflitos: ["O resumo do Hermes termina com \"O prazo de submissão é 14 de abril de 2027\". A data oficial é 13/04/2027."],
-        corrigida: "O Conselho Nacional das Fundações Estaduais de Amparo à Pesquisa (CONFAP) apoia a Chamada de Intercâmbio de Pessoal 2027 (Staff Exchanges 2027) das Ações Marie Skłodowska-Curie (MSCA) do Horizonte Europa, convidando pesquisadores e instituições brasileiras a participarem de redes internacionais de intercâmbio de pessoal. Os candidatos do Brasil devem consultar a respectiva Fundação Estadual de Amparo à Pesquisa (FAP) para verificar sua elegibilidade. O apoio financeiro é concedido pelas FAPs participantes, condicionado à aprovação do projeto na chamada europeia. O prazo da chamada europeia é 13 de abril de 2027, às 17h (CEST), 12h de Brasília; o prazo local deve ser consultado na FAP.",
-        evidencias: [{ fonte: "Comissão Europeia, MSCA Staff Exchanges", url: MSCA, local: "Deadlines", trecho: "The 2027 call will close on 13 April 2027, 17.00, CEST." }],
-        opcoes: opcoesTexto(),
-      },
-      {
-        chave: "abrangencia", rotulo: "Abrangência", campo: "abrangencia", conflitos: [],
-        evidencias: [{ fonte: "Proposta do Hermes, chamada CONFAP", url: CONFAP121, local: "trecho coletado", trecho: "um consórcio elegível de instituições, que inclua parceiros do Brasil, deve submeter uma proposta MSCA SE, no prazo previsto pela chamada, no Portal de Financiamento e Licitações da Comissão Europeia" }],
-        opcoes: [{ valor: "internacional", rotulo: "Internacional", explicacao: "Pelo consórcio internacional. O apoio brasileiro continua restrito aos estados das FAPs que aderiram." }, PENDENTE],
-      },
-    ],
-  },
   ...([
     ["7b56f92f-5eab-4f26-8665-472b368c87be", "CAPES 5/2026", [], []],
     ["c460e747-a42e-4454-84b5-ff116f6a2630", "CAPES 16/2026 · Programa Aurora", [
@@ -241,10 +187,7 @@ export const DOSSIE: DossieEdital[] = [
 ];
 
 /** Registros que o lote nunca toca, registrados como exceção para o curador. */
-export const EXCECOES_REGISTRADAS = [{
-  id: "284bf0e3-05ca-4ec8-8ad7-22e1c95aeaa9", titulo: "CONFAP 107 · Chamada CONFAP–Brasillinois 2026 (arquivado)",
-  texto: "O Hermes gravou em 25/12/2026, às 10:21 UTC, uma proposta de resumo neste registro arquivado. Ela não é tocada nem apagada, não entra em nenhuma seleção ou publicação e não é usada como fonte da ficha da FAPES.",
-}];
+export const EXCECOES_REGISTRADAS: { id: string; titulo: string; texto: string }[] = [];
 
 // ---------------------------------------------------------------- leitura das propostas
 
