@@ -44,7 +44,8 @@ export const fmtData = (v: string | null | undefined, hora = false) => {
   if (!v) return "-";
   const d = new Date(v);
   if (isNaN(d.getTime())) return "-";
-  return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", ...(hora ? { hour: "2-digit", minute: "2-digit" } : {}) });
+  const meiaNoiteUtc = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0;
+  return d.toLocaleString("pt-BR", { timeZone: meiaNoiteUtc ? "UTC" : "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", ...(hora ? { hour: "2-digit", minute: "2-digit" } : {}) });
 };
 
 const t = (v: string | null) => (v ? new Date(v).getTime() : null);

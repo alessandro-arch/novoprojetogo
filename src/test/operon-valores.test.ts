@@ -60,7 +60,8 @@ describe("CSV e ordenação com valor", () => {
     const linhas = gerarCsv([total, vazio]).split("\r\n");
     expect(linhas[0]).toContain("Valor (R$);Tipo de valor;Situação do valor;Observação do valor");
     expect(linhas[1]).toContain("1000000,00;Total;Confirmado;");
-    expect(linhas[2]).toContain(";Sem valor;Valor não informado;");
+    expect(linhas[2]).toContain(";;Valor não informado;");
+    expect(linhas[2]).not.toContain(";Sem valor;Valor não informado;");
   });
   it("ordena por valor confirmado, pendentes por último", () => {
     expect(ordenarChamadas([pendente, estimado, total], { coluna: "valor", direcao: "desc" }).map(e => e.id)).toEqual(["t", "e", "p"]);

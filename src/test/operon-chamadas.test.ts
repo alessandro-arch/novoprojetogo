@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import type { EditalPublicado } from "@/lib/operon-portal";
+import { numeroEdital, type EditalPublicado } from "@/lib/operon-portal";
 import { FILTROS_VAZIOS, aplicarFiltrosExtras, chipsAtivos, dataPublicacaoInfo, filtrosDaUrl, gerarCsv, lerFiltrosSalvos, ordenarChamadas, removerChip, salvarFiltros, chaveFiltros } from "@/lib/operon-chamadas";
 import { calcularIndicadores, abertosPorFonte, abertosPorEsfera, lancamentosPorMes, prazosProximos } from "@/lib/operon-indicadores";
 import { itensCuradoria } from "@/components/operon/OperonSidebar";
@@ -40,6 +40,15 @@ describe("filtros das chamadas", () => {
     const f = { ...FILTROS_VAZIOS, busca: "bolsa", esfera: "nacional", prazo: "7d" as const };
     expect(chipsAtivos(f, () => undefined).map(c => c.chave)).toEqual(["busca", "esfera", "prazo"]);
     expect(removerChip(f, "esfera").esfera).toBe("__none__");
+  });
+});
+
+describe("número do edital", () => {
+  it("não duplica o ano e preserva editais sem número", () => {
+    expect(numeroEdital({ ...ed("n1"), numero: "31/2026", ano: 2026 })).toBe("31/2026");
+    expect(numeroEdital({ ...ed("n2"), numero: "31", ano: 2026 })).toBe("31/2026");
+    expect(numeroEdital({ ...ed("n3"), numero: "31/2025", ano: 2026 })).toBe("31/2025");
+    expect(numeroEdital({ ...ed("n4"), numero: "s/n", ano: 2026 })).toBe("Sem número");
   });
 });
 
@@ -113,6 +122,19 @@ describe("indicadores da visão geral", () => {
 });
 
 describe("CSV", () => {
+  it("mantém o dia UTC à meia-noite e só desloca horários relevantes", () => {
+    const agora = Date.parse("2025-09-10T12:00:00Z");
+    const base = {
+      ...ed("datas"),
+      publicado_em: "2025-09-16T00:00:00Z",
+      oe_rodada: [{ ordem: 1, abertura: "2025-09-01T00:00:00Z", prazo_fim: "2025-09-16T00:00:00Z" }],
+    };
+    const meiaNoite = gerarCsv([base], agora).split("\r\n")[1].split(";");
+    expect(meiaNoite.slice(5, 7)).toEqual(["16/09/2025", "16/09/2025"]);
+
+    const comHora = gerarCsv([{ ...base, oe_rodada: [{ ...base.oe_rodada[0], prazo_fim: "2025-09-16T02:59:00Z" }] }], agora).split("\r\n")[1].split(";");
+    expect(comHora.slice(5, 7)).toEqual(["15/09/2025", "16/09/2025"]);
+  });
   it("usa ponto e vírgula, BOM e escapa aspas", () => {
     const csv = gerarCsv([ed("x", { titulo: 'Chamada "A"; fase 1', prazo: 3, restricao_ies: "somente_publicas" })], AGORA);
     expect(csv.startsWith("\uFEFFTítulo;")).toBe(true);

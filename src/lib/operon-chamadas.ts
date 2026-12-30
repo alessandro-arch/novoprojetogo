@@ -1,4 +1,5 @@
 import { situacaoPortal, rodadaAnunciadaPortal, prazoEdital, numeroEdital, temRestricaoIes, type AbaOperon, type EditalPublicado } from "@/lib/operon-portal";
+import { fmtData } from "@/pages/editais/CuradoriaPage";
 import { situacaoValor, textoValor, rotuloTipoValor, valorConfirmado, numeroValor, ROTULO_SITUACAO_VALOR } from "@/lib/operon-valores";
 import { ABRANGENCIAS } from "@/components/operon/AbrangenciaBadge";
 
@@ -101,7 +102,7 @@ export function salvarFiltros(userId: string | undefined, filtros: FiltrosChamad
   try { window.localStorage.setItem(chaveFiltros(userId), JSON.stringify({ filtros, ordem })); } catch { /* armazenamento indisponível */ }
 }
 
-const fmt = (v: string | null) => v ? new Date(v).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "";
+const fmt = (v: string | null) => v ? fmtData(v) : "";
 const celula = (v: string) => /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 export const ROTULO_SITUACAO: Record<string, string> = { aberto: "Aberto", anunciado: "Anunciado", em_julgamento: "Em julgamento", encerrado: "Encerrado", resultado: "Resultado", revogado: "Revogado" };
 export function gerarCsv(rows: EditalPublicado[], agora = Date.now()): string {
@@ -109,7 +110,7 @@ export function gerarCsv(rows: EditalPublicado[], agora = Date.now()): string {
   const linhas = rows.map(e => [
     e.titulo, numeroEdital(e), e.oe_fonte?.nome ?? "", ROTULO_SITUACAO[situacaoPortal(e, agora) ?? ""] ?? "",
     fmt(situacaoPortal(e, agora) === "anunciado" ? rodadaAnunciadaPortal(e, agora)?.abertura ?? null : null), fmt(prazoEdital(e, agora)), fmt(dataPublicacao(e)) + (dataPublicacaoInfo(e).aproximada ? " (data aproximada)" : ""), temRestricaoIes(e) ? "Sim" : "Não",
-    numeroValor(e.valor_total_reais)?.toFixed(2).replace(".", ",") ?? "", situacaoValor(e) === "sem_valor" ? "Sem valor" : rotuloTipoValor(e),
+    numeroValor(e.valor_total_reais)?.toFixed(2).replace(".", ",") ?? "", situacaoValor(e) === "sem_valor" ? "" : rotuloTipoValor(e),
     ROTULO_SITUACAO_VALOR[situacaoValor(e)], e.valor_observacao ?? "", e.url_oficial ?? "",
   ].map(v => celula(String(v))).join(";"));
   return "\uFEFF" + [cab.join(";"), ...linhas].join("\r\n");
