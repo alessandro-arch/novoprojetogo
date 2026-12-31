@@ -113,7 +113,7 @@ const FomentoPanel = () => {
 
   return (
     <PanelLayout
-      title="ProjetoGO Fomento"
+      title="ProjetoGO Gestão"
       subtitle="Gestão de Captação de Recursos"
       navItems={navItems}
       activeNav={activeNav}

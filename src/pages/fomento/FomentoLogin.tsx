@@ -71,7 +71,7 @@ const FomentoLogin = () => {
                 <TrendingUp className="w-5 h-5 text-white" />
               </div>
               <h1 className="text-2xl font-bold font-heading text-foreground">
-                ProjetoGO Fomento
+                ProjetoGO Gestão
               </h1>
             </div>
 
