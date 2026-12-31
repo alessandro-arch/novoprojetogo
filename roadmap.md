@@ -91,10 +91,6 @@
 
 - [x] Landing ProjetoGO: quatro módulos, pré-projeto identificado como previsto, benefícios compactos e rodapé alinhado. Computador/celular, âncoras, quatro destinos e Entrar conferidos; 9 testes de acessos passaram, verificação sem erros. Sem mudanças de dados ou autenticação; não publicada.
 
-## Página inicial pública
-- [ ] Ajustar metadados, compartilhamento, textos, botões e acessibilidade sem publicar.
-- [ ] Criar e conferir formulário seguro de demonstração e notificação; remover pedidos de teste.
-- [ ] Conferir três larguras, links e entradas dos módulos.
-- [ ] Captura real do radar depende de sessão autorizada ou imagem fornecida pelo dono.
-
-- [ ] Aplicar e testar limite autorizado de três pedidos por e-mail em uma hora.
+## Página inicial
+- [x] Página anterior ao documento restaurada; quatro módulos, pedidos por e-mail e Entrar conferidos em computador/celular, sem publicar.
+- Ajustes do documento cancelados a pedido de Alessandro; não retomar formulário, SEO ou imagem sem nova autorização. A tabela privada criada permanece sem vínculo com a página.

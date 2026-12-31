@@ -13,7 +13,10 @@ interface SitemapEntry {
 
 const entries: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
-
+  { path: "/login", changefreq: "monthly", priority: "0.5" },
+  { path: "/register", changefreq: "monthly", priority: "0.6" },
+  { path: "/avaliador", changefreq: "monthly", priority: "0.4" },
+  { path: "/fomento/login", changefreq: "monthly", priority: "0.4" },
 ];
 
 function generateSitemap(list: SitemapEntry[]) {

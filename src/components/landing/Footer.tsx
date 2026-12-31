@@ -24,6 +24,7 @@ const Footer = () => (
           <ul className="text-sm">
             <li><Link className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" to="/login">Acessar Portal</Link></li>
             <li><Link className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" to="/register">Criar conta no ProjetoGO Editais</Link></li>
+            <li><Link className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" to="/login?role=admin">Acesso Administrativo</Link></li>
           </ul>
         </nav>
         <div>
