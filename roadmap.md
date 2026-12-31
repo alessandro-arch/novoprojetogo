@@ -92,5 +92,5 @@
 - [x] Landing ProjetoGO: quatro módulos, pré-projeto identificado como previsto, benefícios compactos e rodapé alinhado. Computador/celular, âncoras, quatro destinos e Entrar conferidos; 9 testes de acessos passaram, verificação sem erros. Sem mudanças de dados ou autenticação; não publicada.
 
 ## Página inicial
-- [x] Página anterior ao documento restaurada; quatro módulos, pedidos por e-mail e Entrar conferidos em computador/celular, sem publicar.
+- [x] Página original de 29/12 restaurada, anterior à reorganização por módulos, com título, textos, seções e rodapé originais. Computador/celular e acesso ao portal conferidos; 9 testes passaram, sem publicar nem alterar dados.
 - Ajustes do documento cancelados a pedido de Alessandro; não retomar formulário, SEO ou imagem sem nova autorização. A tabela privada criada permanece sem vínculo com a página.
