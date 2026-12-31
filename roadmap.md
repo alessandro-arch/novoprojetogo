@@ -93,4 +93,5 @@
 
 ## Página inicial
 - [x] Página original de 29/12 restaurada, anterior à reorganização por módulos, com título, textos, seções e rodapé originais. Computador/celular e acesso ao portal conferidos; 9 testes passaram, sem publicar nem alterar dados.
+- [x] Página original de 29/12 mantida e publicada em 31/12/2026 com autorização de Alessandro. Produção conferida: título "ProjetoGO | Gestão de Editais e Projetos de PD&I", H1 "Gerencie editais e propostas com eficiência", 9 seções e os botões Solicitar Demonstração / Acessar Portal / Sou Proponente, em computador e celular.
 - Ajustes do documento cancelados a pedido de Alessandro; não retomar formulário, SEO ou imagem sem nova autorização. A tabela privada criada permanece sem vínculo com a página.
