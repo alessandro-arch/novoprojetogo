@@ -1,18 +1,17 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import FonteBadge from "@/components/operon/FonteBadge";
 import { SeguirEditalCompacto } from "@/components/operon/SeguirEditalButton";
 import { ErroOperon, PrazoBadge, PrazoTexto, RestricaoIes } from "@/components/operon/PortalEditalUI";
 import { ValorCompacto } from "@/components/operon/ValorEdital";
 import { usePortalOperon } from "@/components/operon/usePortalOperon";
-import { lerTemas, salvarTemas, separarTemas, sugerir } from "@/lib/operon-para-voce";
+import { sugerir } from "@/lib/operon-para-voce";
+import { carregarPerfil } from "@/lib/operon-perfil";
 import type { EditalPublicado } from "@/lib/operon-portal";
 
 function CartaoEdital({ e, temas, seguindo, destaque = false }: { e: EditalPublicado; temas?: string[]; seguindo: boolean; destaque?: boolean }) {
@@ -35,48 +34,31 @@ function CartaoEdital({ e, temas, seguindo, destaque = false }: { e: EditalPubli
 
 export default function ParaVocePage() {
   const { user, lista, seguidos, seguidosIds } = usePortalOperon();
-  const [temas, setTemas] = useState<string[]>([]);
-  const [texto, setTexto] = useState("");
-  const [editando, setEditando] = useState(false);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    const salvos = lerTemas(user.id);
-    setTemas(salvos); setTexto(salvos.join("; "));
-  }, [user?.id]);
-
-  const salvar = (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const novos = separarTemas(texto);
-    setTemas(novos); setTexto(novos.join("; ")); setEditando(false);
-    if (user?.id) salvarTemas(user.id, novos);
-  };
+  const perfil = useQuery({ queryKey: ["operon-perfil", user?.id], enabled: !!user?.id, queryFn: () => carregarPerfil(user!.id) });
+  const completo = !!perfil.data?.concluido_em;
+  const temas = completo ? perfil.data!.palavras_chave : [];
 
   const rows = lista.data ?? [];
   const [primeiro, ...outros] = sugerir(rows, temas);
   const meus = rows.filter(e => seguidosIds.has(e.id));
-  const formulario = editando || !temas.length;
 
   return <>
     <div className="space-y-1">
       <h1 className="text-2xl md:text-3xl font-bold font-heading">Para você</h1>
-      <p className="text-muted-foreground">Os editais abertos que combinam com os seus temas e os que você segue.</p>
+      <p className="text-muted-foreground">Os editais abertos que combinam com o seu perfil e os que você segue.</p>
     </div>
 
-    <Card className="rounded-xl"><CardContent className="p-4 md:p-5">
-      {formulario ? <form onSubmit={salvar} className="space-y-2">
-        <Label htmlFor="temas">Com o que você pesquisa?</Label>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Input id="temas" value={texto} onChange={ev => setTexto(ev.target.value)} placeholder="Ex.: microbiologia do solo; biotecnologia; clima" />
-          <Button type="submit">Mostrar meus editais</Button>
-        </div>
-        <p className="text-sm text-muted-foreground">Separe os temas com ponto e vírgula. Eles ficam salvos só neste navegador.</p>
-      </form> : <div className="flex flex-wrap items-center gap-2">
+    {perfil.isError ? <ErroOperon retry={() => perfil.refetch()} /> : !perfil.isLoading && <Card className={`rounded-xl ${completo ? "" : "border-primary/40"}`}><CardContent className="p-4 md:p-5">
+      {completo ? <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Seus temas:</span>
         {temas.map(t => <Badge key={t} variant="secondary">{t}</Badge>)}
-        <Button variant="ghost" size="sm" onClick={() => setEditando(true)}>Alterar</Button>
+        <Button asChild variant="ghost" size="sm"><Link to="/editais/perfil">Editar perfil</Link></Button>
+      </div> : <div className="space-y-2">
+        <h2 className="text-lg font-bold font-heading">Comece pelo seu perfil</h2>
+        <p className="text-muted-foreground">Em três etapas, as sugestões passam a considerar o que você pesquisa.</p>
+        <Button asChild><Link to="/editais/perfil">Criar meu perfil<ArrowRight /></Link></Button>
       </div>}
-    </CardContent></Card>
+    </CardContent></Card>}
 
     {lista.isError ? <ErroOperon retry={() => lista.refetch()} /> : lista.isLoading ? <Skeleton className="h-56 rounded-xl" /> : <>
       <section className="space-y-3" aria-labelledby="comece">
@@ -85,7 +67,7 @@ export default function ParaVocePage() {
           <CartaoEdital e={primeiro.edital} temas={primeiro.temas} seguindo={seguidosIds.has(primeiro.edital.id)} destaque />
           {outros.length > 0 && <div className="grid gap-3 md:grid-cols-2">{outros.slice(0, 4).map(s => <CartaoEdital key={s.edital.id} e={s.edital} temas={s.temas} seguindo={seguidosIds.has(s.edital.id)} />)}</div>}
           <p className="text-sm text-muted-foreground">A sugestão compara seus temas com a ficha. Confirme no texto oficial se você pode enviar proposta.</p>
-        </> : <p className="rounded-xl border border-border bg-card p-4 text-muted-foreground">{temas.length ? "Nenhum edital aberto combina com esses temas agora. Tente termos mais amplos ou explore todos." : "Nenhum edital aberto no momento."}</p>}
+        </> : <p className="rounded-xl border border-border bg-card p-4 text-muted-foreground">{temas.length ? "Nenhum edital aberto combina com o seu perfil agora. Ajuste as palavras-chave ou explore todos." : "Nenhum edital aberto no momento."}</p>}
         <Button asChild variant="outline"><Link to="/editais/chamadas?aba=abertos">Explorar todos os editais</Link></Button>
       </section>
 

@@ -1,16 +1,12 @@
 import { normalizarBusca, prazoEdital, situacaoPortal, type EditalPublicado } from "@/lib/operon-portal";
 
-/** Temas do pesquisador. Ficam só neste navegador até existir um perfil no banco. */
+/** Temas salvos no navegador antes do perfil. Servem só para preencher o perfil. */
 export const lerTemas = (userId: string): string[] => {
   try {
     const v = JSON.parse(localStorage.getItem(`oe-temas:${userId}`) ?? "[]");
     return Array.isArray(v) ? separarTemas(v.join(";")) : [];
   } catch { return []; }
 };
-export const salvarTemas = (userId: string, temas: string[]) => {
-  try { localStorage.setItem(`oe-temas:${userId}`, JSON.stringify(temas)); } catch { /* preferência opcional */ }
-};
-
 const limpar = (t: string) => normalizarBusca(t).replace(/[^a-z0-9]+/g, " ").trim();
 
 export function separarTemas(texto: string): string[] {

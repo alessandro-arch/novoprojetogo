@@ -2091,6 +2091,16 @@ export type Database = {
       }
       oe_perfil: {
         Row: {
+          bio: string | null
+          concluido_em: string | null
+          instituicao_tipo: string | null
+          lattes_url: string | null
+          municipio: string | null
+          orcid: string | null
+          orientacao: string[]
+          palavras_chave: string[]
+          procura: string[]
+          projeto_atual: string | null
           areas: string[]
           consentimento_lgpd: boolean
           embedding: string | null
@@ -2101,6 +2111,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bio?: string | null
+          concluido_em?: string | null
+          instituicao_tipo?: string | null
+          lattes_url?: string | null
+          municipio?: string | null
+          orcid?: string | null
+          orientacao?: string[]
+          palavras_chave?: string[]
+          procura?: string[]
+          projeto_atual?: string | null
           areas?: string[]
           consentimento_lgpd?: boolean
           embedding?: string | null
@@ -2110,6 +2130,16 @@ export type Database = {
           vinculo?: string | null
         }
         Update: {
+          bio?: string | null
+          concluido_em?: string | null
+          instituicao_tipo?: string | null
+          lattes_url?: string | null
+          municipio?: string | null
+          orcid?: string | null
+          orientacao?: string[]
+          palavras_chave?: string[]
+          procura?: string[]
+          projeto_atual?: string | null
           areas?: string[]
           consentimento_lgpd?: boolean
           embedding?: string | null

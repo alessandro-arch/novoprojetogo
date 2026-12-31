@@ -36,6 +36,7 @@ import CuradoriaPage from "./pages/editais/CuradoriaPage";
 import OperonLayout from "./pages/editais/OperonLayout";
 import VisaoGeralPage from "./pages/editais/VisaoGeralPage";
 import ParaVocePage from "./pages/editais/ParaVocePage";
+import PerfilPage from "./pages/editais/PerfilPage";
 import ChamadasPage from "./pages/editais/ChamadasPage";
 import PrazosPage from "./pages/editais/PrazosPage";
 import ValoresPage from "./pages/editais/ValoresPage";
@@ -74,6 +75,7 @@ const App = () => (
               {/* TODO: controle por plano e afiliação institucional em etapa posterior */}
               <Route path="/editais" element={<ProtectedRoute loginPath="/editais/login"><OperonAccessGate><OperonLayout /></OperonAccessGate></ProtectedRoute>}>
                 <Route index element={<ParaVocePage />} />
+                <Route path="perfil" element={<PerfilPage />} />
                 <Route path="panorama" element={<VisaoGeralPage />} />
                 <Route path="chamadas" element={<ChamadasPage />} />
                 <Route path="prazos" element={<PrazosPage />} />
