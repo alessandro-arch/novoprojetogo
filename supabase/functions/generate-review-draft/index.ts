@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.3";
+import { AcessoNegado, criarLimitador, exigirAcesso, REGRA_PARECER, validarPedidoParecer } from "../_shared/iaPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,14 +26,24 @@ interface RequestBody {
   proposalContent: Record<string, string> | null;
 }
 
+const limitar = criarLimitador();
+const clienteDoUsuario = (authorization: string | null) => createClient(
+  Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!,
+  { global: { headers: { Authorization: authorization ?? "" } }, auth: { persistSession: false } },
+);
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { scores, recommendation, overallScore, knowledgeArea, editalTitle, proposalContent } =
-      (await req.json()) as RequestBody;
+    const authorization = req.headers.get("Authorization");
+    limitar(await exigirAcesso(clienteDoUsuario(authorization), authorization, REGRA_PARECER));
+
+    const corpo = (await req.json()) as RequestBody;
+    validarPedidoParecer(corpo);
+    const { scores, recommendation, overallScore, knowledgeArea, editalTitle, proposalContent } = corpo;
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
@@ -120,6 +132,11 @@ ${proposalBlock}`;
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (e) {
+    if (e instanceof AcessoNegado) {
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: e.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("generate-review-draft error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
       status: 500,

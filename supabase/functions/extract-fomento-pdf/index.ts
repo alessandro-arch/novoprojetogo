@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.3";
+import { AcessoNegado, criarLimitador, exigirAcesso, REGRA_FOMENTO, validarPdfBase64 } from "../_shared/iaPolicy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,18 +13,26 @@ interface RequestBody {
   type: "project" | "bolsista";
 }
 
+const limitar = criarLimitador();
+const clienteDoUsuario = (authorization: string | null) => createClient(
+  Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!,
+  { global: { headers: { Authorization: authorization ?? "" } }, auth: { persistSession: false } },
+);
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { pdfBase64, type } = (await req.json()) as RequestBody;
+    const authorization = req.headers.get("Authorization");
+    limitar(await exigirAcesso(clienteDoUsuario(authorization), authorization, REGRA_FOMENTO));
+
+    const { pdfBase64: recebido, type } = (await req.json()) as RequestBody;
+    const pdfBase64 = validarPdfBase64(recebido);
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    if (!pdfBase64) throw new Error("pdfBase64 is required");
 
     const promptProject = `Extraia do documento e retorne APENAS JSON puro sem markdown:
 { "pesquisador_principal":"", "titulo":"", "edital":"", "orgao_financiador":"",
@@ -47,16 +57,6 @@ REGRAS IMPORTANTES:
 NÃO extrair valor_mensal. Campos não encontrados retornar null.`;
 
     const prompt = type === "bolsista" ? promptBolsista : promptProject;
-
-    // Use Lovable AI gateway with a vision-capable model
-    // We encode the PDF content as a data URL and ask the model to extract
-    const userMessage = `Analise o seguinte documento PDF codificado em base64 e extraia as informações solicitadas.
-
-O conteúdo do PDF em base64 tem ${pdfBase64.length} caracteres. Aqui estão os primeiros e últimos segmentos para contexto, mas o documento completo será processado.
-
-${prompt}
-
-PDF (base64): ${pdfBase64}`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -114,7 +114,7 @@ PDF (base64): ${pdfBase64}`;
 
     const data = await response.json();
     const rawText = data.choices?.[0]?.message?.content || "";
-    console.log("AI raw response length:", rawText.length, "first 500 chars:", rawText.substring(0, 500));
+    console.log("AI raw response length:", rawText.length);
 
     // Clean markdown wrappers if present
     const cleaned = rawText
@@ -123,18 +123,18 @@ PDF (base64): ${pdfBase64}`;
       .trim();
     const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      console.error("No JSON found in response:", cleaned.substring(0, 500));
+      console.error("No JSON found in response");
       return new Response(
         JSON.stringify({ error: "Nenhum JSON válido encontrado na resposta da IA" }),
         { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    let parsed: any;
+    let parsed: unknown;
     try {
       parsed = JSON.parse(jsonMatch[0]);
-    } catch (parseErr) {
-      console.error("JSON parse error:", parseErr, "matched:", jsonMatch[0].substring(0, 500));
+    } catch {
+      console.error("JSON parse error");
       return new Response(
         JSON.stringify({ error: "Resposta da IA não contém JSON válido" }),
         { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -145,6 +145,11 @@ PDF (base64): ${pdfBase64}`;
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
+    if (e instanceof AcessoNegado) {
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: e.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("extract-fomento-pdf error:", e);
     return new Response(
       JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }),
