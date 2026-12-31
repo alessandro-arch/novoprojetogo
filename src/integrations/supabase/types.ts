@@ -168,6 +168,46 @@ export type Database = {
         }
         Relationships: []
       }
+      demonstration_requests: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          institution: string
+          message: string
+          module: string
+          name: string
+          notification_id: string | null
+          notification_status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          institution: string
+          message?: string
+          module: string
+          name: string
+          notification_id?: string | null
+          notification_status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          institution?: string
+          message?: string
+          module?: string
+          name?: string
+          notification_id?: string | null
+          notification_status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       editais: {
         Row: {
           blind_code_prefix: string | null

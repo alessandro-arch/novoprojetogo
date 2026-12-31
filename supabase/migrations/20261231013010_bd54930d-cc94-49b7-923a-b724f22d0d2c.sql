@@ -1,0 +1,1 @@
+ALTER POLICY "Superadmin reads demonstration requests" ON public.demonstration_requests USING (public.has_role((select auth.uid()), 'icca_admin'));

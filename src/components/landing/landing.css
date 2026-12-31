@@ -1,0 +1,4 @@
+.landing-page .text-muted-foreground { color: #5A6577; }
+.landing-page a:focus-visible, .landing-page button:focus-visible { outline: 2px solid #1b457e; outline-offset: 4px; }
+.landing-page footer a:focus-visible { outline-color: #fff; }
+.landing-page #demonstracao { scroll-margin-top: 24px; }

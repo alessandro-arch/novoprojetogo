@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.operon-editais-api]
 verify_jwt = false
+
+[functions.request-demonstration]
+verify_jwt = false

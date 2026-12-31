@@ -90,3 +90,9 @@
 - [ ] Operon próximo lote: execução real (publicar, registrar acompanhamento das sete, ajustar Brasil–Illinois). Bloqueio: aguarda decisões e autorização de Alessandro; Move Africa depende de o portal distinguir chamada anunciada; a trava de prévia deve sair antes de levar o código à versão principal.
 
 - [x] Landing ProjetoGO: quatro módulos, pré-projeto identificado como previsto, benefícios compactos e rodapé alinhado. Computador/celular, âncoras, quatro destinos e Entrar conferidos; 9 testes de acessos passaram, verificação sem erros. Sem mudanças de dados ou autenticação; não publicada.
+
+## Página inicial pública
+- [ ] Ajustar metadados, compartilhamento, textos, botões e acessibilidade sem publicar.
+- [ ] Criar e conferir formulário seguro de demonstração e notificação; remover pedidos de teste.
+- [ ] Conferir três larguras, links e entradas dos módulos.
+- [ ] Captura real do radar depende de sessão autorizada ou imagem fornecida pelo dono.
