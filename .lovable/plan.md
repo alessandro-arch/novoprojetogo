@@ -40,7 +40,7 @@ Distinguir explicitamente radar de chamadas externas e publicação de editais p
 
 ### 3. Detalhar os três módulos principais sem alongar a página
 **Operon Fomento — Encontre o edital certo e acompanhe cada mudança.**
-FAPES, CNPq, CAPES e Finep; prazos, documentos oficiais, erratas e resultados conferidos por curadoria humana. Seguir chamadas e receber avisos por e-mail; Telegram opcional. Botão **Acessar Operon Fomento**. A menção à redação de pré-projeto depende da resposta do dono e não será anunciada como disponível sem confirmação.
+FAPES, CNPq, CAPES e Finep; prazos, documentos oficiais, erratas e resultados conferidos por curadoria humana. Seguir chamadas e receber avisos por e-mail; Telegram opcional. Botão **Acessar Operon Fomento**. Acrescentar uma nota discreta e separada dos recursos atuais: **“Previsto: apoio à redação do pré-projeto.”** Não informar data de lançamento, não criar botão para esse recurso e não apresentá-lo como disponível.
 
 **ProjetoGO Gestão — Acompanhe a captação depois da aprovação.**
 Projetos de agências de fomento e parcerias privadas, com bolsistas, rubricas, equipes e vigências. Leitura de termos de outorga com apoio de IA e captação por pesquisador, programa, área e financiador. Botão **Acessar ProjetoGO Gestão**.
@@ -76,5 +76,5 @@ Manter azul-marinho, branco, tipografia atual, cantos arredondados e aparência 
 ## Validação
 Conferir os quatro módulos, destinos dos botões e preservação de “Entrar” no navegador em computador e celular. Verificar legibilidade, rolagem horizontal e contraste. Rodar testes existentes relevantes e ler a verificação do projeto após as mudanças. Publicação será uma ação separada da aprovação deste plano.
 
-## Decisão pendente
-Confirmar se a redação de pré-projeto já está disponível no Operon, é prevista ou deve ficar fora da apresentação. O restante da proposta não depende dessa informação.
+## Decisão confirmada
+A redação do pré-projeto é um recurso previsto, conforme confirmação do dono. A apresentação distinguirá essa previsão das funcionalidades atuais, sem prazo de lançamento ou alteração funcional.
