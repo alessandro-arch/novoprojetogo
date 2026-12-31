@@ -15,7 +15,7 @@ const Footer = () => {
               </span>
             </div>
             <p className="text-white/45 text-sm leading-relaxed mb-6">
-              Plataforma para gestão de editais, propostas e avaliações de projetos de Pesquisa, Desenvolvimento e Inovação (PD&I).
+              Do edital certo ao projeto bem gerido: editais de fomento e gestão de projetos aprovados.
             </p>
             <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">
               InnovaGO
@@ -27,7 +27,7 @@ const Footer = () => {
             <h4 className="text-sm font-semibold text-white/80 mb-4">Produto</h4>
             <ul className="space-y-2.5 text-sm text-white/45">
               <li><a href="/login" className="hover:text-white/80 transition-colors">Acessar Portal</a></li>
-              <li><a href="/register" className="hover:text-white/80 transition-colors">Cadastro de Proponente</a></li>
+              <li><a href="/register" className="hover:text-white/80 transition-colors">Criar conta</a></li>
               <li><a href="/login?role=admin" className="hover:text-white/80 transition-colors">Acesso Administrativo</a></li>
             </ul>
           </div>

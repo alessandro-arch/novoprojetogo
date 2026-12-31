@@ -18,7 +18,7 @@ export const acessosDoUsuario = (p: { globalRole: string | null; membershipRole:
   };
   if (p.globalRole) add("ProjetoGO", ROTULO_GLOBAL[p.globalRole] ?? p.globalRole);
   if (p.membershipRole) add("ProjetoGO", ROTULO_GLOBAL[p.membershipRole] ?? p.membershipRole);
-  if (p.fomentoRole) add("ProjetoGO Fomento", ROTULO_FOMENTO[p.fomentoRole] ?? p.fomentoRole);
+  if (p.fomentoRole) add("ProjetoGO Gestão", ROTULO_FOMENTO[p.fomentoRole] ?? p.fomentoRole);
   if (p.globalRole === "icca_admin") add("Operon Fomento", "Curador");
   return out;
 };

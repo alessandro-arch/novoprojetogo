@@ -4,7 +4,7 @@ describe("meu-acesso", () => {
   it("lista só os papéis do próprio usuário", () => {
     expect(acessosDoUsuario({ globalRole: "icca_admin", membershipRole: null, fomentoRole: "superadmin" })).toEqual([
       { portal: "ProjetoGO", perfil: "Administrador da plataforma" },
-      { portal: "ProjetoGO Fomento", perfil: "Superadmin" },
+      { portal: "ProjetoGO Gestão", perfil: "Superadmin" },
       { portal: "Operon Fomento", perfil: "Curador" },
     ]);
   });

@@ -128,7 +128,7 @@ const OrgListing = ({ onNavigate }: { onNavigate: (p: string) => void }) => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">Organizações</h2>
-          <p className="text-sm text-muted-foreground">Gerencie as instituições cadastradas no ProjetoGO Fomento</p>
+          <p className="text-sm text-muted-foreground">Gerencie as instituições cadastradas no ProjetoGO Gestão</p>
         </div>
         <Button onClick={() => onNavigate("/fomento/master/nova")} className="gap-2">
           <Plus className="w-4 h-4" /> Nova Organização
