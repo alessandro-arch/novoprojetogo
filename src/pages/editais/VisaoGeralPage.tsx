@@ -19,7 +19,7 @@ export default function VisaoGeralPage() {
   const carregando = lista.isLoading;
   return <>
     <div className="space-y-1">
-      <h1 className="text-2xl md:text-3xl font-bold font-heading">Chamadas de fomento ligadas ao seu perfil</h1>
+      <h1 className="text-2xl md:text-3xl font-bold font-heading">Panorama das chamadas</h1>
       <p className="text-muted-foreground">Panorama dos editais publicados pela curadoria, com prazos e lançamentos recentes.</p>
     </div>
     {lista.isError ? <Bloco titulo="Indicadores" erro retry={() => lista.refetch()}>{null}</Bloco> :
