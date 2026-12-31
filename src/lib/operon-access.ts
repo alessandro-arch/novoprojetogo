@@ -12,13 +12,16 @@ export const checkOperonAccess = async (userId: string): Promise<boolean> => {
     if (error) throw new Error("Não foi possível verificar seu acesso ao Operon Fomento. Tente novamente.");
     return (data ?? []).length > 0;
   }
-  const [roles, config] = await Promise.all([
+  const [roles, modulos, curador] = await Promise.all([
     supabase.from("user_roles").select("role").eq("user_id", userId),
-    (supabase as any).from("oe_org_config").select("organization_id").eq("ativa", true).limit(1),
+    // Funções fora dos tipos gerados até a próxima regeneração.
+    (supabase as any).rpc("meus_modulos"),
+    (supabase as any).rpc("oe_is_curador"),
   ]);
   if (!roles.error && (roles.data ?? []).some((r) => r.role === "icca_admin")) return true;
-  if (!config.error && (config.data ?? []).length > 0) return true;
-  if (roles.error || config.error) throw new Error("Não foi possível verificar seu acesso ao Operon Fomento. Tente novamente.");
+  if (!curador.error && curador.data === true) return true;
+  if (!modulos.error && ((modulos.data ?? []) as string[]).includes("operon")) return true;
+  if (roles.error || modulos.error || curador.error) throw new Error("Não foi possível verificar seu acesso ao Operon Fomento. Tente novamente.");
   return false;
 };
 

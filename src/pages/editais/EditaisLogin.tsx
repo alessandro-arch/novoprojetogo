@@ -101,7 +101,7 @@ const EditaisLogin = () => {
                 Entrar
               </Button>
             </form>
-            <p className="mt-6 text-sm text-muted-foreground text-center">O acesso é liberado pela sua instituição. Se ainda não tem acesso, fale com o administrador da sua instituição.</p>
+            <p className="mt-6 text-sm text-muted-foreground text-center">O acesso é liberado pela sua instituição ou pela sua assinatura. Primeiro acesso? <Link to="/register" className="text-primary underline">Crie sua conta</Link> com o e-mail liberado.</p>
             <Button asChild variant="outline" className="w-full mt-6 min-h-[44px]">
               <Link to="/"><ArrowLeft className="w-4 h-4" /> Voltar para a página inicial</Link>
             </Button>
