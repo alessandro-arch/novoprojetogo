@@ -112,6 +112,7 @@ const AdminPanel = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="min-h-11"><Link to="/admin/contas">Contas e acessos</Link></Button>
             {portais.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
