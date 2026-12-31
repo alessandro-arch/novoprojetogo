@@ -88,3 +88,5 @@
 
 - [x] Operon próximo lote, prévia isolada (draft, 25/12/2026): aba "Próximo lote (prévia)" com revisão por exceção de CAPES 29, 31, CONFAP 121, sete chamadas para acompanhamento (CAPES 5/16/17/18/21, FAPES FOREST e 28/2026) e FAPES Brasil–Illinois; decisões só de sessão, gravações do Operon bloqueadas na prévia. 527 testes; computador e celular conferidos com cópia de 10:26 UTC, sessão simulada e escritas interceptadas. Banco conferido antes e depois: 158 editais, 20 publicados, 108 arquivados, 30 rascunhos, 242 eventos, 44 envios.
 - [ ] Operon próximo lote: execução real (publicar, registrar acompanhamento das sete, ajustar Brasil–Illinois). Bloqueio: aguarda decisões e autorização de Alessandro; Move Africa depende de o portal distinguir chamada anunciada; a trava de prévia deve sair antes de levar o código à versão principal.
+
+- [x] Landing ProjetoGO: quatro módulos, pré-projeto identificado como previsto, benefícios compactos e rodapé alinhado. Computador/celular, âncoras, quatro destinos e Entrar conferidos; 9 testes de acessos passaram, verificação sem erros. Sem mudanças de dados ou autenticação; não publicada.
