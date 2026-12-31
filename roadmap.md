@@ -96,3 +96,5 @@
 - [ ] Criar e conferir formulário seguro de demonstração e notificação; remover pedidos de teste.
 - [ ] Conferir três larguras, links e entradas dos módulos.
 - [ ] Captura real do radar depende de sessão autorizada ou imagem fornecida pelo dono.
+
+- [ ] Aplicar e testar limite autorizado de três pedidos por e-mail em uma hora.

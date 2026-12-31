@@ -34,7 +34,10 @@ Deno.serve(async req => {
       return response({ error: "Não foi possível verificar o envio. Aguarde alguns segundos e tente novamente." }, 400);
     }
     const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await db.from("demonstration_requests").insert(values).select("id").single();
+    const { data: requestId, error } = await db.rpc("create_demonstration_request", { p_id: nonce, p_name: values.name, p_institution: values.institution, p_email: values.email, p_module: values.module, p_message: values.message });
+    if (error?.message?.includes("request_limit")) return response({ error: "Você já enviou três pedidos neste e-mail em uma hora. Aguarde uma hora antes de tentar novamente ou escreva para contato@innovago.app." }, 429);
+    const data = requestId ? { id: requestId } : null;
+    if (error?.code === "23505") return response({ error: "Este envio já foi processado. Atualize a verificação antes de enviar novamente." }, 409);
     if (error || !data) return response({ error: "Não foi possível salvar. Tente novamente ou escreva para contato@innovago.app." }, 503);
     let notificationStatus = "unavailable";
     const emailKey = Deno.env.get("RESEND_API_KEY");

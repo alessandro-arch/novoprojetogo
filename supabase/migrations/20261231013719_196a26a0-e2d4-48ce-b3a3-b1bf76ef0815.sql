@@ -1,0 +1,1 @@
+REVOKE ALL ON public.demonstration_requests FROM anon,authenticated; GRANT SELECT ON public.demonstration_requests TO authenticated;

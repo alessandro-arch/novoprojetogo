@@ -14,8 +14,8 @@ const MODULOS = [
   { id: "atender", nome: "Service Desk", descricao: "Atender solicitações acadêmicas e administrativas", icon: Headphones, adicional: true },
 ];
 
-const Modulo = ({ id, nome, titulo, textos, acao, para, icon: Icon, previsto, onDemo, destaque = false }: {
-  id: string; nome: string; titulo: string; textos: string[]; acao: string; para: string;
+const Modulo = ({ id, nome, titulo, textos, para, icon: Icon, previsto, onDemo, destaque = false }: {
+  id: string; nome: string; titulo: string; textos: string[]; para: string;
   icon: LucideIcon; previsto?: string; destaque?: boolean; onDemo: (module: string) => void;
 }) => (
   <section id={id} aria-labelledby={`${id}-titulo`} className={`scroll-mt-6 ${destaque ? "bg-muted/40" : "bg-background"}`}>
@@ -70,22 +70,22 @@ const Index = () => {
           </a>)}
         </div>
       </section>
-      <Modulo onDemo={setSelectedModule} id="encontrar" nome="Operon Fomento" icon={Radar} destaque titulo="Encontre o edital certo e acompanhe cada mudança" acao="Acessar Operon Fomento" para="/editais"
+      <Modulo onDemo={setSelectedModule} id="encontrar" nome="Operon Fomento" icon={Radar} destaque titulo="Encontre o edital certo e acompanhe cada mudança" para="/editais"
         textos={[
           "O radar de editais do ProjetoGO reúne chamadas da FAPES, do CNPq, da CAPES e da Finep, com prazos, documentos oficiais, erratas e resultados conferidos pela curadoria humana.",
           "O pesquisador segue os editais de interesse e acompanha as atualizações, com avisos por e-mail e Telegram opcional.",
         ]} previsto="Previsto: apoio à redação do pré-projeto." />
-      <Modulo onDemo={setSelectedModule} id="gerir" nome="ProjetoGO Gestão" icon={BarChart3} titulo="Acompanhe a captação depois da aprovação" acao="Acessar ProjetoGO Gestão" para="/fomento/login"
+      <Modulo onDemo={setSelectedModule} id="gerir" nome="ProjetoGO Gestão" icon={BarChart3} titulo="Acompanhe a captação depois da aprovação" para="/fomento/login"
         textos={[
           "A instituição acompanha projetos aprovados, de agências de fomento a parcerias privadas. Projetos, bolsistas, rubricas, equipes e vigências ficam organizados no mesmo lugar.",
           "A leitura de termos de outorga tem apoio de IA, e os indicadores mostram a captação por pesquisador, programa, área e financiador.",
         ]} />
-      <Modulo onDemo={setSelectedModule} id="publicar" nome="ProjetoGO Editais" icon={FileText} destaque titulo="Publique seus editais e organize as propostas" acao="Acessar ProjetoGO Editais" para="/login"
+      <Modulo onDemo={setSelectedModule} id="publicar" nome="ProjetoGO Editais" icon={FileText} destaque titulo="Publique seus editais e organize as propostas" para="/login"
         textos={[
           "Para universidades, empresas e agências de fomento que publicam os próprios editais. A organização recebe propostas, distribui avaliações e acompanha a prestação de contas.",
           "Enquanto o Operon encontra chamadas externas, o ProjetoGO Editais organiza o processo seletivo da sua instituição.",
         ]} />
-      <Modulo onDemo={setSelectedModule} id="atender" nome="Service Desk · módulo adicional" icon={Headphones} titulo="Atenda solicitações acadêmicas com protocolo e responsável" acao="Acessar Service Desk" para="/servicedesk/login"
+      <Modulo onDemo={setSelectedModule} id="atender" nome="Service Desk · módulo adicional" icon={Headphones} titulo="Atenda solicitações acadêmicas com protocolo e responsável" para="/servicedesk/login"
         textos={[
           "A central digital de solicitações acadêmicas e administrativas. Cada pedido tem protocolo, etapas, grupo responsável e histórico, do recebimento à conclusão.",
           "Hoje, o módulo libera o acesso VPN ao Portal de Periódicos CAPES.",

@@ -4300,6 +4300,17 @@ export type Database = {
       }
     }
     Functions: {
+      create_demonstration_request: {
+        Args: {
+          p_email: string
+          p_id: string
+          p_institution: string
+          p_message: string
+          p_module: string
+          p_name: string
+        }
+        Returns: string
+      }
       ensure_default_membership: {
         Args: Record<PropertyKey, never>
         Returns: undefined
