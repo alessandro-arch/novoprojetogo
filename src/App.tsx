@@ -36,6 +36,7 @@ import CuradoriaPage from "./pages/editais/CuradoriaPage";
 import OperonLayout from "./pages/editais/OperonLayout";
 import VisaoGeralPage from "./pages/editais/VisaoGeralPage";
 import ParaVocePage from "./pages/editais/ParaVocePage";
+import ContasPage from "./pages/admin/ContasPage";
 import PerfilPage from "./pages/editais/PerfilPage";
 import ChamadasPage from "./pages/editais/ChamadasPage";
 import PrazosPage from "./pages/editais/PrazosPage";
@@ -67,6 +68,7 @@ const App = () => (
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+              <Route path="/admin/contas" element={<ProtectedRoute allowedRoles={["icca_admin"]}><ContasPage /></ProtectedRoute>} />
               <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["icca_admin"]}><AdminPanel /></ProtectedRoute>} />
               <Route path="/editais/login" element={<EditaisLogin />} />
               <Route path="/editais/curadoria/previa-v22" element={<ProtectedRoute allowedRoles={["icca_admin"]} loginPath="/editais/login"><PreviaV21Page /></ProtectedRoute>} />
