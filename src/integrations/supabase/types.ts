@@ -1607,8 +1607,8 @@ export type Database = {
           resumo_tldr_atualizado_em: string | null
           situacao: string
           status_curadoria: string
-          tipo: string | null
           termos_proximos: string[]
+          tipo: string | null
           titulo: string
           updated_at: string
           url_oficial: string
@@ -1648,8 +1648,8 @@ export type Database = {
           resumo_tldr_atualizado_em?: string | null
           situacao?: string
           status_curadoria?: string
-          tipo?: string | null
           termos_proximos?: string[]
+          tipo?: string | null
           titulo: string
           updated_at?: string
           url_oficial: string
@@ -1688,8 +1688,8 @@ export type Database = {
           resumo_tldr_atualizado_em?: string | null
           situacao?: string
           status_curadoria?: string
-          tipo?: string | null
           termos_proximos?: string[]
+          tipo?: string | null
           titulo?: string
           updated_at?: string
           url_oficial?: string
@@ -2079,6 +2079,48 @@ export type Database = {
           vinculo?: string | null
         }
         Relationships: []
+      }
+      oe_preenchimento: {
+        Row: {
+          atualizado_em: string
+          campo: string
+          edital_id: string
+          estado: string
+          modelo: string | null
+          motivo: string | null
+          trecho: string | null
+          valor: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          campo: string
+          edital_id: string
+          estado: string
+          modelo?: string | null
+          motivo?: string | null
+          trecho?: string | null
+          valor?: Json | null
+        }
+        Update: {
+          atualizado_em?: string
+          campo?: string
+          edital_id?: string
+          estado?: string
+          modelo?: string | null
+          motivo?: string | null
+          trecho?: string | null
+          valor?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oe_preenchimento_edital_id_fkey"
+            columns: ["edital_id"]
+            isOneToOne: false
+            referencedRelation: "oe_edital"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       oe_preferencia_alerta: {
         Row: {
