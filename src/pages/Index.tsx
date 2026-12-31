@@ -30,13 +30,15 @@ const Index = () => (
       </nav>
     </header>
     <main className="flex-1">
-      <section className="bg-[hsl(220,25%,12%)] text-white">
-        <div className="container mx-auto max-w-5xl px-6 py-16 md:py-24">
-          <h1 className="text-4xl md:text-5xl font-extrabold font-heading leading-tight max-w-2xl">Do edital certo ao projeto bem gerido</h1>
-          <p className="mt-5 text-lg text-white/75 max-w-xl">Pesquisadores acompanham os editais abertos. A instituição acompanha cada projeto aprovado.</p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Button asChild size="lg"><a href={DEMO}>Agendar demonstração</a></Button>
-            <Button asChild size="lg" variant="hero-outline" className="border-white/30 text-white hover:bg-white/10"><Link to="/editais">Sou pesquisador</Link></Button>
+      <section className="bg-background">
+        <div className="container mx-auto max-w-3xl px-6 py-16 md:py-24 text-center">
+          <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold font-heading text-foreground leading-tight">
+            Do edital certo ao <span className="text-primary">projeto bem gerido</span>
+          </h1>
+          <p className="mt-6 text-lg md:text-xl text-muted-foreground leading-relaxed max-w-2xl mx-auto">Pesquisadores acompanham os editais abertos. A instituição acompanha cada projeto aprovado.</p>
+          <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
+            <Button asChild variant="dark" size="lg" className="text-base px-8 py-6"><a href={DEMO}>Agendar demonstração</a></Button>
+            <Button asChild variant="outline" size="lg" className="text-base px-8 py-6"><Link to="/editais">Sou pesquisador</Link></Button>
           </div>
         </div>
       </section>
